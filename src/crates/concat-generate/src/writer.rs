@@ -386,9 +386,10 @@ pub enum ShortLook {
     /// No look of its own: the sheet's choices.
     #[default]
     None,
-    /// Bold numbers: every shot an animated card on one warm yellow ground
-    /// - a huge figure or word with a thick outline, stamps, calendars,
-    /// bars, a small figure - drawn by the app, no picture paid for.
+    /// Bold numbers: every shot an animated card on one warm yellow
+    /// ground, a huge figure or word with a thick outline, stamps,
+    /// calendars, bars and a small figure, drawn by the app: no picture
+    /// paid for.
     Bold,
     /// Neon line: every shot white line drawings on black - stick figures,
     /// icons, a graph - with one neon colour for what matters, drawn by
