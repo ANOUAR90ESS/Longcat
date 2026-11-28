@@ -42,17 +42,33 @@ pub struct Pacing {
 impl Pacing {
     /// The paces a long video is made at, for `minutes` with `clip_share`
     /// of its shots clips.
+    ///
+    /// A Short - a minute and a half at most - moves faster: a still holds
+    /// three seconds, not five, and the narration runs at about 175 words
+    /// a minute, not 145. Paced as a long video, a minute's Short held each
+    /// picture six seconds and read slowly (the owner, 28 Nov).
     pub fn new(minutes: f64, clip_share: f64) -> Pacing {
+        let short = minutes <= SHORT_MINUTES;
         Pacing {
             minutes,
             clip_share: clip_share.clamp(0.0, 1.0),
             clip_seconds: 5.0,
-            still_seconds: 5.0,
+            still_seconds: if short { 3.0 } else { 5.0 },
             scene_seconds: 12.0,
             chapter_seconds: 150.0,
-            words_per_second: 2.4,
+            words_per_second: if short { 2.9 } else { 2.4 },
             chapters: None,
         }
+    }
+}
+
+/// The longest video paced as a Short, in minutes.
+pub const SHORT_MINUTES: f64 = 1.5;
+
+impl Pacing {
+    /// Whether it is paced as a Short.
+    pub fn is_short(&self) -> bool {
+        self.minutes <= SHORT_MINUTES
     }
 }
 
@@ -215,6 +231,20 @@ impl ScenePlan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A minute's Short changes picture every three seconds and reads at
+    /// about 175 words a minute; a long video keeps its slower pace.
+    #[test]
+    fn a_short_moves_faster_than_a_long_video() {
+        let short = budget(&Pacing::new(1.0, 0.0)).totals();
+        assert_eq!(short.stills, 20);
+        assert_eq!(short.words, 175);
+        assert!(Pacing::new(1.0, 0.0).is_short());
+        let long = budget(&Pacing::new(3.0, 0.0)).totals();
+        assert_eq!(long.stills, 30);
+        assert_eq!(long.words, 435);
+        assert!(!Pacing::new(3.0, 0.0).is_short());
+    }
 
     #[test]
     fn ten_minutes_adds_up_to_ten_minutes() {

@@ -33,8 +33,8 @@ use concat_generate::review;
 use concat_generate::shorts;
 use concat_generate::storyboard::{Scene, ShotKind, Storyboard, shot_stem};
 use concat_generate::writer::{
-    self, Brief, ContentStyle, Level, PictureStyle, Publishing, Research, Suggestion, VideoFormat,
-    VideoIdea, Writing,
+    self, Brief, ContentStyle, Level, PictureStyle, Publishing, Research, ShortLook, Suggestion,
+    VideoFormat, VideoIdea, Writing,
 };
 use concat_generate::youtube;
 use concat_project::Command;
@@ -640,6 +640,10 @@ impl GeneratePane {
                     22 => prefs.shorts_count = Some(index.min(4) + 1),
                     25 => prefs.plan_per_week = Some(index.min(calendar::PER_WEEK.len() - 1)),
                     26 => prefs.youtube_privacy = index.min(2),
+                    28 => prefs.short_look = Some(index.min(ShortLook::ALL.len() - 1)),
+                    27 => {
+                        prefs.picture_quality = Some(index.min(makers::OPENAI_QUALITIES.len() - 1))
+                    }
                     23 => prefs.writer = index.min(1),
                     20 => {
                         prefs.picture_maker = index.min(2);
@@ -1653,7 +1657,8 @@ impl GeneratePane {
             level: Level::ALL[level_row(prefs)],
             channel: channel_profile(prefs),
             research: prefs.research.unwrap_or(true),
-            cards_only: prefs.visuals == 1,
+            cards_only: prefs.visuals == 1 || short_look(prefs).cards(),
+            look: short_look(prefs),
             pictures: PictureStyle::ALL[prefs.pictures.min(PictureStyle::ALL.len() - 1)],
             source: self.source.trim().to_owned(),
             format: VideoFormat::ALL[prefs.format.min(VideoFormat::ALL.len() - 1)],
@@ -1803,6 +1808,7 @@ impl GeneratePane {
             1 => makers::Pictures::OpenAi {
                 key: key.clone(),
                 model: String::new(),
+                quality: String::new(),
             },
             _ => makers::Pictures::Gemini {
                 key: key.clone(),
@@ -3778,6 +3784,8 @@ impl GeneratePane {
             replicate_model: prefs.replicate_model.as_str().into(),
             replicate_image_model: prefs.replicate_image_model.as_str().into(),
             picture_maker: prefs.picture_maker.min(2) as i32,
+            openai_quality: quality_row(prefs) as i32,
+            short_look: prefs.short_look.unwrap_or(0).min(ShortLook::ALL.len() - 1) as i32,
             clip_maker: prefs.clip_maker.min(2) as i32,
             picture_key: match prefs.picture_maker {
                 1 => prefs.openai_key.as_str(),
@@ -4410,14 +4418,16 @@ struct FormatLook {
 fn format_look(format: VideoFormat) -> Option<FormatLook> {
     match format {
         VideoFormat::Custom => None,
-        // A minute, upright, taught, in flat illustration with animated
-        // captions, all stills: nothing in it holds long enough for a clip.
+        // A minute, upright, taught, with animated captions, all stills:
+        // nothing in it holds long enough for a clip. The picture style is
+        // the writer's to pick for the topic - flat illustration made a
+        // news Short look like a school film (the owner, 28 Nov).
         VideoFormat::Minute => Some(FormatLook {
             minutes: 0,
             aspect: 1,
             content_style: 1,
             level: 1,
-            pictures: 2,
+            pictures: 0,
             caption_look: 1,
             clips: 0,
         }),
@@ -4898,6 +4908,7 @@ fn shots_of(prefs: &crate::prefs::GeneratePrefs) -> Shots {
                 1 => makers::Pictures::OpenAi {
                     key: prefs.openai_key.clone(),
                     model: prefs.openai_image_model.clone(),
+                    quality: makers::OPENAI_QUALITIES[quality_row(prefs)].to_owned(),
                 },
                 2 => makers::Pictures::Gemini {
                     key: prefs.gemini_key.clone(),
@@ -5030,7 +5041,7 @@ fn prices(studio: &Studio) -> Prices {
     // for Replicate's models; about what each charges for one picture at
     // the size asked, and one five-second clip.
     let still = match prefs.picture_maker {
-        1 => OPENAI_IMAGE_PRICE,
+        1 => OPENAI_IMAGE_PRICES[quality_row(prefs)],
         2 => GEMINI_IMAGE_PRICE,
         _ => amount(&prefs.image_price).unwrap_or(defaults.still),
     };
@@ -5060,11 +5071,20 @@ fn dollars(value: f64) -> String {
     }
 }
 
-/// About what one picture costs from OpenAI at high quality, and from
-/// Gemini; one five-second clip from Kling at standard, and from Seedance
-/// Pro at 1080p. Estimates for the sheet's sum and the spend limit, not
-/// what the services bill.
-const OPENAI_IMAGE_PRICE: f64 = 0.25;
+/// The row of `makers::OPENAI_QUALITIES` OpenAI draws at: medium unless
+/// chosen.
+fn quality_row(prefs: &crate::prefs::GeneratePrefs) -> usize {
+    prefs
+        .picture_quality
+        .unwrap_or(1)
+        .min(makers::OPENAI_QUALITIES.len() - 1)
+}
+
+/// About what one picture costs from OpenAI at low, medium and high
+/// quality, and from Gemini; one five-second clip from Kling at standard,
+/// and from Seedance Pro at 1080p. Estimates for the sheet's sum and the
+/// spend limit, not what the services bill.
+const OPENAI_IMAGE_PRICES: [f64; 3] = [0.016, 0.063, 0.25];
 const GEMINI_IMAGE_PRICE: f64 = 0.04;
 const KLING_CLIP_PRICE: f64 = 0.30;
 const SEEDANCE_CLIP_PRICE: f64 = 0.60;
@@ -5186,6 +5206,11 @@ fn hashtags(tags: &[String]) -> String {
         .map(|tag| format!("#{}", tag.trim_start_matches('#')))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The Short look chosen: none unless chosen.
+fn short_look(prefs: &crate::prefs::GeneratePrefs) -> ShortLook {
+    ShortLook::ALL[prefs.short_look.unwrap_or(0).min(ShortLook::ALL.len() - 1)]
 }
 
 /// Whether the format chosen is "A tale".

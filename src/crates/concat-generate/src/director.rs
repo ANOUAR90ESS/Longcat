@@ -167,6 +167,7 @@ pub fn direct(
         crate::providers::retry(|| call_as(key, model, DIRECTOR, &[], tool, prompt, pictures))
     };
     let mut directed = read(&ask(&prompt, &[], &explainer_tool())?)?;
+    brief.look.dress(&mut directed);
     // What is wrong, sent back once to be mended; what is still wrong
     // after that is not drawn.
     let problems = directed.problems(canvas);
@@ -183,6 +184,7 @@ pub fn direct(
             &explainer_tool(),
         )?;
         directed = read(&mended)?;
+        brief.look.dress(&mut directed);
         let problems = directed.problems(canvas);
         if !problems.is_empty() {
             return Err(problems.join("; "));
@@ -225,7 +227,10 @@ pub fn direct(
                     let issues = crate::writer::list_text(&answer["issues"]);
                     log::info!("explainer: the review mends: {issues}");
                     match read(&answer["explainer"]) {
-                        Ok(mended) if mended.problems(canvas).is_empty() => directed = mended,
+                        Ok(mut mended) if mended.problems(canvas).is_empty() => {
+                            brief.look.dress(&mut mended);
+                            directed = mended
+                        }
                         Ok(_) | Err(_) => {
                             log::warn!("explainer: the mended design did not hold; the first kept")
                         }
@@ -320,8 +325,12 @@ fn director_prompt(
         prompt += &format!("What the producer wants different: {}\n", note.trim());
     }
     prompt += &format!(
-        "\nThe canvas is {w} by {h} pixels.\n\n{DESIGN}\n\n{VOCABULARY}\n\nICONS: {}\n\n\
+        "\nThe canvas is {w} by {h} pixels.\n\n{}\n\n{VOCABULARY}\n\nICONS: {}\n\n\
          Design the explainer.",
+        match brief.look.design() {
+            "" => DESIGN,
+            look => look,
+        },
         explainer::icon_names()
     );
     Ok(prompt)

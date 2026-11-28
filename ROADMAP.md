@@ -716,6 +716,43 @@ Added (`concat-generate::visual`, the writer's picture rules):
   its check.
 - Later: let the person set the threshold and attempts in the sheet.
 
+## A one-minute video: ten euros, slow, and the wrong pictures (owner, 28 Nov)
+
+A one-minute Short on Spain, Morocco and the 2030 final cost about ten
+euros in OpenAI pictures, read slowly, held each picture six seconds,
+and told a political subject as a made-up character's story in flat
+illustration.
+
+- done: OpenAI drew every picture at "high", a quarter of a dollar each.
+  A picture quality is chosen in the sheet - low, medium or high, about
+  $0.016, $0.063 and $0.25 - medium unless chosen
+  (`makers::OPENAI_QUALITIES`); the estimate and the run's spend follow
+  it.
+- done: a Short (a minute and a half at most) is paced as one: a still
+  holds three seconds, not five, the narration runs at about 175 words a
+  minute, not 145 (`budget::Pacing::new`), and ElevenLabs reads it at
+  1.1 times the voice's pace.
+- done: "One idea in a minute" no longer gives every video a cast of
+  two: news, politics, sport, money and history get real-looking
+  photographs of what each beat is about; the cast is for an everyday
+  situation the viewer could be in. Its picture style is the writer's
+  to pick for the topic, not flat illustration.
+- done: a Short's look, from the owner's three reference Shorts (28 Nov),
+  chosen in the sheet and held from the first frame to the last
+  (`writer::ShortLook`):
+  - **Bold numbers** - every shot an animated card the app draws on one
+    warm yellow ground: a huge figure or word in a thick black outline,
+    stamps, calendars, bars, a small watching figure.
+  - **Neon line** - every shot white line drawings on black (stick
+    figures, icons, a graph), one neon colour for what matters, a short
+    title on top.
+  - **Line world, colour hero** - pictures of a world drawn in white lines
+    on black, only its one or two heroes in colour, drawn from their
+    portraits so they stay the same.
+  The two card looks pay for no picture: the motion designer is given the
+  look's design system in place of the usual one, and every explainer it
+  designs is held to the look's ground (`ShortLook::dress`).
+
 ## "A tale": made-up stories (owner, 27 Nov)
 
 For a friend who makes stories, cartoon or real-looking, for children

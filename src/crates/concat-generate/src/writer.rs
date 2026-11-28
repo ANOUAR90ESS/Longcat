@@ -248,9 +248,16 @@ impl VideoFormat {
                  that scene a sticker.\n\
                  - End on the one line to remember, then a question to the viewer that \
                  invites a comment. No summary, no goodbye.\n\
-                 - Give the video a cast of two: one who stands for the viewer, one for the \
-                 other side of the situation. Every picture is a moment of the situation with \
-                 them in it - doing, not posing - or the object the beat is about, large.\n\
+                 - The pictures follow the kind of topic. For news, politics, sport, money or \
+                 history: real-looking photographs of what the beat is about - the place, the \
+                 stadium, the flag, the document, the crowd, the object, large and well lit - \
+                 never an invented person standing for the viewer, never a made-up scene of \
+                 someone reading the news. For an everyday situation the viewer could be in \
+                 (a policeman stops you, your landlord calls): a cast of two, one who stands \
+                 for the viewer and one for the other side, each picture a moment of it with \
+                 them in it, doing, not posing.\n\
+                 - Fast: one short sentence a beat, a new picture every two or three seconds, \
+                 no slow build-up and no repeating what the picture already shows.\n\
                  - Every scene has keywords. Figures are said and shown: where a number \
                  matters, an animated card."
             }
@@ -370,6 +377,142 @@ impl VideoFormat {
     }
 }
 
+/// A Short's look, held from its first frame to its last - the owner's
+/// three reference Shorts each keep one (28 Nov): a yellow card of huge
+/// numbers, a black page of neon lines, a world drawn in white with its
+/// heroes in colour.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ShortLook {
+    /// No look of its own: the sheet's choices.
+    #[default]
+    None,
+    /// Bold numbers: every shot an animated card on one warm yellow
+    /// ground, a huge figure or word with a thick outline, stamps,
+    /// calendars, bars and a small figure, drawn by the app: no picture
+    /// paid for.
+    Bold,
+    /// Neon line: every shot white line drawings on black - stick figures,
+    /// icons, a graph - with one neon colour for what matters, drawn by
+    /// the app, no picture paid for.
+    Neon,
+    /// Line world: pictures of a world drawn in white lines on black, only
+    /// its one or two heroes in flat colour, the same heroes in every shot.
+    LineWorld,
+}
+
+impl ShortLook {
+    /// In the sheet's order.
+    pub const ALL: [ShortLook; 4] = [
+        ShortLook::None,
+        ShortLook::Bold,
+        ShortLook::Neon,
+        ShortLook::LineWorld,
+    ];
+
+    /// Whether every shot is drawn by the app.
+    pub fn cards(self) -> bool {
+        matches!(self, ShortLook::Bold | ShortLook::Neon)
+    }
+
+    /// The picture style a line world's pictures are held to.
+    pub fn medium(self) -> Option<&'static str> {
+        (self == ShortLook::LineWorld).then_some(
+            "Pure black background, the whole scene drawn in clean thin white outlines only, \
+             detailed and even line work, no shading, no fill; only the one or two main \
+             characters in flat bright colour - a simple round head, a coloured hoodie, plain \
+             trousers - like a modern minimalist animated Short; no text, no letters",
+        )
+    }
+
+    /// What the writer is told of the look; nothing for none.
+    fn brief(self) -> &'static str {
+        match self {
+            ShortLook::None => "",
+            ShortLook::Bold => {
+                "LOOK - BOLD NUMBERS. Every shot is an animated explainer (kind \"explainer\") \
+                 drawn by the app: one huge figure or word that carries the beat, with what \
+                 qualifies it - a stamp, a calendar date, bars to compare, a crossed-out wrong \
+                 figure. Each prompt names that one figure or word and how it changes. A new \
+                 shot every two or three seconds."
+            }
+            ShortLook::Neon => {
+                "LOOK - NEON LINE. Every shot is an animated explainer (kind \"explainer\") drawn \
+                 by the app: a simple white line drawing on black - a stick figure doing \
+                 something, an icon (a brain, a heart, a battery, a scale, a warning sign), a \
+                 graph line - with a title of two to five words at the top. Each prompt names \
+                 the drawing, the title and the one word of it to light up. A new shot every \
+                 two or three seconds."
+            }
+            ShortLook::LineWorld => {
+                "LOOK - LINE WORLD. A cast of one or two recurring characters, simple to draw, \
+                 each with one colour of their own (an orange hoodie, a green jacket), in every \
+                 shot doing what the beat says, in a place drawn in detail - a street, a room, a \
+                 platform, a park. A new picture every two or three seconds."
+            }
+        }
+    }
+
+    /// The motion designer's look, in place of the usual design system;
+    /// nothing for none.
+    pub fn design(self) -> &'static str {
+        match self {
+            ShortLook::Bold => {
+                "DESIGN SYSTEM - BOLD NUMBERS, the look of a viral explainer Short. The \
+                 background is set by the app (warm yellow to orange); do not set lights, \
+                 particles or a grid.\n\
+                 - Safe area 80 px inside the edges; keep the lowest fifth empty for captions.\n\
+                 - At the top, one line of two to four words in heavy white capitals (face \
+                 display, weight 900, 64 to 80 px) with a black stroke of 6 to 8 px.\n\
+                 - In the middle, the hero: one huge figure or word (face display, weight 900, \
+                 260 to 420 px) in bright yellow #FFD60A or blue #1E88E5 with a thick black \
+                 outline (stroke #111111, width 14 to 20) and a hard drop shadow; it pops in.\n\
+                 - What qualifies it, laid over or beside it: a stamp - a white or red plate \
+                 (rect, r 10, stroke #E63946, width 6, rotated -6 degrees) with a red or blue \
+                 word in capitals; a calendar - a white card, a red band at the top with the \
+                 month, the day huge in black, the year in red; bars - two or three thick \
+                 rounded bars in yellow and blue with their figures; a red zigzag struck \
+                 through a figure that is wrong.\n\
+                 - A small figure in the lower left corner may watch, the same in every shot: \
+                 a round head (circle) on a blue body (rect, r 20).\n\
+                 - Black outlines on everything, flat colours, no gradients, no glow. Pop and \
+                 shake for entrances and stamps, count for figures; one movement at a time."
+            }
+            ShortLook::Neon => {
+                "DESIGN SYSTEM - NEON LINE, the look of a minimal science Short. The background \
+                 is set by the app (pure black); do not set lights, particles or a grid.\n\
+                 - Safe area 80 px inside the edges; keep the lowest fifth empty for captions.\n\
+                 - At the top, a title of two to five words (face sans, weight 700, 52 to 64 px) \
+                 in white, the one word that matters in neon yellow #FFD60A or neon pink \
+                 #FF4D8D.\n\
+                 - In the middle, one simple drawing in thin white lines (stroke #FFFFFF, width \
+                 4 to 6, no fill): a stick figure - a circle head and lines for the body, arms \
+                 and legs - standing on a ground line, an icon (brain, heart, battery, scale, \
+                 triangle-alert, activity) 200 to 320 px, a graph line, a scale. One neon \
+                 accent only: a soft glow (0.5 to 0.8) and the colour on the one thing that \
+                 matters - a battery level, a pulse line, a spot on the brain, a label plate \
+                 (rect, r 24, stroke in the neon colour, words in it).\n\
+                 - Lots of empty black around it; at most six elements. Draw for lines and \
+                 icons, type for the title, pulse for the neon thing; slow and calm."
+            }
+            ShortLook::None | ShortLook::LineWorld => "",
+        }
+    }
+
+    /// Holds a directed explainer to the look's ground: the same backdrop
+    /// in every shot, whatever the designer wrote.
+    pub fn dress(self, explainer: &mut crate::explainer::Explainer) {
+        let ground: &[&str] = match self {
+            ShortLook::Bold => &["#FFC21A", "#FF8F00"],
+            ShortLook::Neon => &["#000000"],
+            ShortLook::None | ShortLook::LineWorld => return,
+        };
+        explainer.background = ground.iter().map(|colour| (*colour).to_owned()).collect();
+        explainer.lights.clear();
+        explainer.particles = 0;
+        explainer.grid = false;
+    }
+}
+
 /// How the video is written: what it is for, and the shape that serves
 /// it. Chosen in the Long video sheet; each comes with its own brief to
 /// the writer.
@@ -464,6 +607,8 @@ pub struct Brief {
     pub research: bool,
     /// Every shot an animated card the app draws, none made by a model.
     pub cards_only: bool,
+    /// A Short's look, held from the first frame to the last.
+    pub look: ShortLook,
     /// What the pictures look like.
     pub pictures: PictureStyle,
     /// What the video is made from, when it is made from something: a
@@ -522,6 +667,9 @@ impl Brief {
         }
         if !self.format.brief().is_empty() {
             text += &format!("{}\n", self.format.brief());
+        }
+        if !self.look.brief().is_empty() {
+            text += &format!("{}\n", self.look.brief());
         }
         // The person's own shape last: where it and a format disagree, it
         // is theirs that holds.
@@ -681,12 +829,12 @@ pub fn write(
 
     let mut board = Storyboard {
         chained: brief.format == VideoFormat::Build,
-        portraits: brief.format == VideoFormat::Tale,
+        portraits: brief.format == VideoFormat::Tale || brief.look == ShortLook::LineWorld,
         title: text(&outline["title"]),
         language: brief.language.clone(),
         aspect: brief.aspect.clone(),
         style: Style {
-            visual: match brief.pictures.medium() {
+            visual: match brief.look.medium().or(brief.pictures.medium()) {
                 // The medium held to word for word, whatever the writer
                 // added to it.
                 Some(medium) => format!(
@@ -2252,7 +2400,13 @@ fn chapter_prompt(
         ContentStyle::Documentary | ContentStyle::News => "up to one shot in four",
         ContentStyle::Story => "up to one shot in six",
     };
-    prompt += &if brief.cards_only {
+    prompt += &if brief.look.cards() {
+        "\nThis video has no pictures: every shot, whatever kind is listed, is an animated \
+         explainer (kind \"explainer\") drawn by the app in the look above. Its prompt says, in \
+         English, the one figure, word or drawing it shows and how it changes, in step with the \
+         words. Leave the scene's data card null.\n"
+            .to_owned()
+    } else if brief.cards_only {
         "\nThis video has no pictures: every shot is drawn by the app, whatever kind is listed. \
          Where the narration explains how something works, a process, a cause and its effect, a \
          comparison of sizes or amounts, a route, a structure or a cycle, make it an animated \
@@ -3649,6 +3803,45 @@ mod tests {
         assert!(apply_words(&mut chapter.clone(), &short).is_err());
         short["scenes"] = json!([]);
         assert!(apply_words(&mut chapter.clone(), &short).is_err());
+    }
+
+    /// A Short's look is briefed, draws its cards on one ground whatever
+    /// the designer wrote, and holds a line world's pictures to one style.
+    #[test]
+    fn a_short_keeps_its_look() {
+        for look in [ShortLook::Bold, ShortLook::Neon, ShortLook::LineWorld] {
+            let brief = Brief {
+                look,
+                ..Brief::default()
+            };
+            assert!(brief.text().contains("LOOK - "), "{look:?}");
+        }
+        assert!(!Brief::default().text().contains("LOOK - "));
+        assert!(ShortLook::Bold.cards() && ShortLook::Neon.cards());
+        assert!(!ShortLook::LineWorld.cards() && !ShortLook::None.cards());
+        assert!(
+            ShortLook::LineWorld
+                .medium()
+                .unwrap()
+                .contains("white outlines")
+        );
+        assert!(ShortLook::Bold.medium().is_none());
+        let mut drawn = crate::explainer::Explainer {
+            background: vec!["#0B1220".into()],
+            particles: 60,
+            grid: true,
+            ..Default::default()
+        };
+        ShortLook::Neon.dress(&mut drawn);
+        assert_eq!(drawn.background, ["#000000"]);
+        assert_eq!(drawn.particles, 0);
+        assert!(!drawn.grid && drawn.lights.is_empty());
+        let mut kept = drawn.clone();
+        kept.particles = 9;
+        ShortLook::None.dress(&mut kept);
+        assert_eq!(kept.particles, 9);
+        assert!(ShortLook::Bold.design().contains("BOLD NUMBERS"));
+        assert!(ShortLook::None.design().is_empty());
     }
 
     /// A format is in every call's brief, and none adds nothing.

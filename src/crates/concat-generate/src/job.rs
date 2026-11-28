@@ -674,6 +674,13 @@ impl Job {
                 Vec::new()
             };
             let names: Vec<String> = cast_voices.iter().map(|(name, _)| name.clone()).collect();
+            // A Short is read a little faster, as it is paced.
+            let written: f64 = board.scenes().map(|scene| scene.seconds).sum();
+            let speed = if written > 0.0 && written <= crate::budget::SHORT_MINUTES * 60.0 {
+                SHORT_VOICE_SPEED
+            } else {
+                1.0
+            };
             for lines in todo.chunks(VOICES_AT_ONCE) {
                 if stop() {
                     return Err("cancelled".to_owned());
@@ -722,7 +729,9 @@ impl Job {
                                 let read = |model: &str| {
                                     providers::retry(|| {
                                         if voiced {
-                                            providers::elevenlabs_parts(key, model, &parts, &out)
+                                            providers::elevenlabs_parts(
+                                                key, model, &parts, speed, &out,
+                                            )
                                         } else {
                                             providers::elevenlabs(
                                                 key,
@@ -731,6 +740,7 @@ impl Job {
                                                 &text,
                                                 around(i.checked_sub(1)),
                                                 around(Some(i + 1)),
+                                                speed,
                                                 &out,
                                             )
                                         }
@@ -1479,6 +1489,10 @@ const SOUNDING: f32 = 0.008;
 /// How many narration lines are asked of ElevenLabs at once: under the
 /// fewest requests its smaller plans run side by side.
 const VOICES_AT_ONCE: usize = 2;
+
+/// How much faster than its own pace a Short is read: a minute read at
+/// the voice's own pace ran on (the owner, 28 Nov).
+const SHORT_VOICE_SPEED: f64 = 1.1;
 
 /// How many shots are asked of Replicate at once: four waits overlap
 /// where one followed another, well inside what an account may run.
