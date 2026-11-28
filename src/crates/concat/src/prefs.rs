@@ -357,6 +357,9 @@ pub struct GeneratePrefs {
     /// How finely OpenAI draws: a row of `makers::OPENAI_QUALITIES`, low,
     /// medium or high; medium unless chosen.
     pub picture_quality: Option<usize>,
+    /// A Short's look: a row of `writer::ShortLook::ALL` - none, bold
+    /// numbers, neon line, line world; none unless chosen.
+    pub short_look: Option<usize>,
     /// Who makes the clips: 0 Replicate, 1 Kling, 2 Seedance.
     pub clip_maker: usize,
     /// OpenAI, when it makes the pictures: the key, and the model, empty

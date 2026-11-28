@@ -174,6 +174,8 @@ export struct GenerateSheetData {
     picture-models-note: string,
     /// How finely OpenAI draws: 0 low, 1 medium, 2 high.
     openai-quality: int,
+    /// A Short's look: 0 none, 1 bold numbers, 2 neon line, 3 line world.
+    short-look: int,
     /// The chosen clip maker's key, Kling's secret, the model and its
     /// default.
     clip-key: string,
@@ -573,6 +575,32 @@ export component GenerateDialog inherits Modal {
                                 : root.data.format == 4 ? I18n.t("generate.formatBuildHint")
                                 : root.data.format == 5 ? I18n.t("generate.formatTaleHint")
                                 : I18n.t("generate.formatCustomHint");
+                            color: Theme.fg-dim;
+                            font-size: Theme.fs-sm;
+                            wrap: word-wrap;
+                        }
+
+                        // A Short's look, held from its first frame to its
+                        // last; two of them draw every shot, no picture paid
+                        // for.
+                        DialogRow {
+                            label: I18n.t("generate.shortLook");
+                            Select {
+                                options: [
+                                    I18n.t("generate.lookNone"),
+                                    I18n.t("generate.lookBold"),
+                                    I18n.t("generate.lookNeon"),
+                                    I18n.t("generate.lookLine"),
+                                ];
+                                current: root.data.short-look;
+                                changed(index) => { root.choice-changed(28, index); }
+                            }
+                        }
+
+                        if root.data.short-look != 0: Text {
+                            text: root.data.short-look == 1 ? I18n.t("generate.lookBoldHint")
+                                : root.data.short-look == 2 ? I18n.t("generate.lookNeonHint")
+                                : I18n.t("generate.lookLineHint");
                             color: Theme.fg-dim;
                             font-size: Theme.fs-sm;
                             wrap: word-wrap;

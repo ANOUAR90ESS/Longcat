@@ -737,6 +737,21 @@ illustration.
   photographs of what each beat is about; the cast is for an everyday
   situation the viewer could be in. Its picture style is the writer's
   to pick for the topic, not flat illustration.
+- done: a Short's look, from the owner's three reference Shorts (28 Nov),
+  chosen in the sheet and held from the first frame to the last
+  (`writer::ShortLook`):
+  - **Bold numbers** - every shot an animated card the app draws on one
+    warm yellow ground: a huge figure or word in a thick black outline,
+    stamps, calendars, bars, a small watching figure.
+  - **Neon line** - every shot white line drawings on black (stick
+    figures, icons, a graph), one neon colour for what matters, a short
+    title on top.
+  - **Line world, colour hero** - pictures of a world drawn in white lines
+    on black, only its one or two heroes in colour, drawn from their
+    portraits so they stay the same.
+  The two card looks pay for no picture: the motion designer is given the
+  look's design system in place of the usual one, and every explainer it
+  designs is held to the look's ground (`ShortLook::dress`).
 
 ## "A tale": made-up stories (owner, 27 Nov)
 

@@ -33,8 +33,8 @@ use concat_generate::review;
 use concat_generate::shorts;
 use concat_generate::storyboard::{Scene, ShotKind, Storyboard, shot_stem};
 use concat_generate::writer::{
-    self, Brief, ContentStyle, Level, PictureStyle, Publishing, Research, Suggestion, VideoFormat,
-    VideoIdea, Writing,
+    self, Brief, ContentStyle, Level, PictureStyle, Publishing, Research, ShortLook, Suggestion,
+    VideoFormat, VideoIdea, Writing,
 };
 use concat_generate::youtube;
 use concat_project::Command;
@@ -640,6 +640,7 @@ impl GeneratePane {
                     22 => prefs.shorts_count = Some(index.min(4) + 1),
                     25 => prefs.plan_per_week = Some(index.min(calendar::PER_WEEK.len() - 1)),
                     26 => prefs.youtube_privacy = index.min(2),
+                    28 => prefs.short_look = Some(index.min(ShortLook::ALL.len() - 1)),
                     27 => {
                         prefs.picture_quality = Some(index.min(makers::OPENAI_QUALITIES.len() - 1))
                     }
@@ -1656,7 +1657,8 @@ impl GeneratePane {
             level: Level::ALL[level_row(prefs)],
             channel: channel_profile(prefs),
             research: prefs.research.unwrap_or(true),
-            cards_only: prefs.visuals == 1,
+            cards_only: prefs.visuals == 1 || short_look(prefs).cards(),
+            look: short_look(prefs),
             pictures: PictureStyle::ALL[prefs.pictures.min(PictureStyle::ALL.len() - 1)],
             source: self.source.trim().to_owned(),
             format: VideoFormat::ALL[prefs.format.min(VideoFormat::ALL.len() - 1)],
@@ -3783,6 +3785,7 @@ impl GeneratePane {
             replicate_image_model: prefs.replicate_image_model.as_str().into(),
             picture_maker: prefs.picture_maker.min(2) as i32,
             openai_quality: quality_row(prefs) as i32,
+            short_look: prefs.short_look.unwrap_or(0).min(ShortLook::ALL.len() - 1) as i32,
             clip_maker: prefs.clip_maker.min(2) as i32,
             picture_key: match prefs.picture_maker {
                 1 => prefs.openai_key.as_str(),
@@ -5203,6 +5206,11 @@ fn hashtags(tags: &[String]) -> String {
         .map(|tag| format!("#{}", tag.trim_start_matches('#')))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The Short look chosen: none unless chosen.
+fn short_look(prefs: &crate::prefs::GeneratePrefs) -> ShortLook {
+    ShortLook::ALL[prefs.short_look.unwrap_or(0).min(ShortLook::ALL.len() - 1)]
 }
 
 /// Whether the format chosen is "A tale".
