@@ -3782,7 +3782,7 @@ impl GeneratePane {
             replicate_model: prefs.replicate_model.as_str().into(),
             replicate_image_model: prefs.replicate_image_model.as_str().into(),
             picture_maker: prefs.picture_maker.min(2) as i32,
-            picture_quality: quality_row(prefs) as i32,
+            openai_quality: quality_row(prefs) as i32,
             clip_maker: prefs.clip_maker.min(2) as i32,
             picture_key: match prefs.picture_maker {
                 1 => prefs.openai_key.as_str(),
