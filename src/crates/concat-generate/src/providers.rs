@@ -882,6 +882,7 @@ fn fill(value: &Value, prompt: &str, seconds: f64, aspect: &str) -> Value {
 /// either side, which ElevenLabs reads the line in the light of - so one
 /// paragraph runs on from the last in the same voice, rather than each
 /// starting afresh - and does not read aloud.
+#[allow(clippy::too_many_arguments)]
 pub fn elevenlabs(
     key: &str,
     voice_id: &str,
@@ -889,6 +890,7 @@ pub fn elevenlabs(
     text: &str,
     before: &str,
     after: &str,
+    speed: f64,
     out: &Path,
 ) -> Result<Vec<Word>, String> {
     if key.trim().is_empty() || voice_id.trim().is_empty() {
@@ -899,6 +901,10 @@ pub fn elevenlabs(
         model => model,
     };
     let mut body = json!({"text": text, "model_id": model});
+    // A Short is read a little faster; ElevenLabs takes 0.7 to 1.2.
+    if (speed - 1.0).abs() > 0.01 {
+        body["voice_settings"] = json!({"speed": speed.clamp(0.7, 1.2)});
+    }
     // The expressive model reads each line on its own.
     if model != EXPRESSIVE_VOICE_MODEL {
         if !before.trim().is_empty() {
@@ -1179,6 +1185,7 @@ pub fn elevenlabs_parts(
     key: &str,
     model: &str,
     parts: &[(String, String)],
+    speed: f64,
     out: &Path,
 ) -> Result<Vec<Word>, String> {
     let mut audio: Vec<u8> = Vec::new();
@@ -1190,7 +1197,7 @@ pub fn elevenlabs_parts(
             .and_then(|n| parts.get(n))
             .map_or("", |part| part.1.as_str());
         let after = parts.get(n + 1).map_or("", |part| part.1.as_str());
-        let read = elevenlabs(key, voice, model, text, before, after, &piece);
+        let read = elevenlabs(key, voice, model, text, before, after, speed, &piece);
         let bytes = read.as_ref().ok().and_then(|_| std::fs::read(&piece).ok());
         let _ = std::fs::remove_file(&piece);
         let (read, bytes) = match (read, bytes) {

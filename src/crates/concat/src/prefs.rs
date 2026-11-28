@@ -354,6 +354,9 @@ pub struct GeneratePrefs {
     pub replicate_image_model: String,
     /// Who makes the pictures: 0 Replicate, 1 OpenAI, 2 Google Gemini.
     pub picture_maker: usize,
+    /// How finely OpenAI draws: a row of `makers::OPENAI_QUALITIES`, low,
+    /// medium or high; medium unless chosen.
+    pub picture_quality: Option<usize>,
     /// Who makes the clips: 0 Replicate, 1 Kling, 2 Seedance.
     pub clip_maker: usize,
     /// OpenAI, when it makes the pictures: the key, and the model, empty

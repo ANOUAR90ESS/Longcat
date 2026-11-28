@@ -248,9 +248,16 @@ impl VideoFormat {
                  that scene a sticker.\n\
                  - End on the one line to remember, then a question to the viewer that \
                  invites a comment. No summary, no goodbye.\n\
-                 - Give the video a cast of two: one who stands for the viewer, one for the \
-                 other side of the situation. Every picture is a moment of the situation with \
-                 them in it - doing, not posing - or the object the beat is about, large.\n\
+                 - The pictures follow the kind of topic. For news, politics, sport, money or \
+                 history: real-looking photographs of what the beat is about - the place, the \
+                 stadium, the flag, the document, the crowd, the object, large and well lit - \
+                 never an invented person standing for the viewer, never a made-up scene of \
+                 someone reading the news. For an everyday situation the viewer could be in \
+                 (a policeman stops you, your landlord calls): a cast of two, one who stands \
+                 for the viewer and one for the other side, each picture a moment of it with \
+                 them in it, doing, not posing.\n\
+                 - Fast: one short sentence a beat, a new picture every two or three seconds, \
+                 no slow build-up and no repeating what the picture already shows.\n\
                  - Every scene has keywords. Figures are said and shown: where a number \
                  matters, an animated card."
             }

@@ -716,6 +716,28 @@ Added (`concat-generate::visual`, the writer's picture rules):
   its check.
 - Later: let the person set the threshold and attempts in the sheet.
 
+## A one-minute video: ten euros, slow, and the wrong pictures (owner, 28 Nov)
+
+A one-minute Short on Spain, Morocco and the 2030 final cost about ten
+euros in OpenAI pictures, read slowly, held each picture six seconds,
+and told a political subject as a made-up character's story in flat
+illustration.
+
+- done: OpenAI drew every picture at "high", a quarter of a dollar each.
+  A picture quality is chosen in the sheet - low, medium or high, about
+  $0.016, $0.063 and $0.25 - medium unless chosen
+  (`makers::OPENAI_QUALITIES`); the estimate and the run's spend follow
+  it.
+- done: a Short (a minute and a half at most) is paced as one: a still
+  holds three seconds, not five, the narration runs at about 175 words a
+  minute, not 145 (`budget::Pacing::new`), and ElevenLabs reads it at
+  1.1 times the voice's pace.
+- done: "One idea in a minute" no longer gives every video a cast of
+  two: news, politics, sport, money and history get real-looking
+  photographs of what each beat is about; the cast is for an everyday
+  situation the viewer could be in. Its picture style is the writer's
+  to pick for the topic, not flat illustration.
+
 ## "A tale": made-up stories (owner, 27 Nov)
 
 For a friend who makes stories, cartoon or real-looking, for children

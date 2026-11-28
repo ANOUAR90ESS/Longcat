@@ -21,6 +21,20 @@ use crate::providers::{self, agent, refused};
 /// The OpenAI picture model used when none is named: GPT Image 2, which
 /// accounts run where GPT Image 1 is refused.
 pub const OPENAI_IMAGE_MODEL: &str = "gpt-image-2";
+
+/// How finely OpenAI draws, from the cheapest: about $0.016, $0.063 and
+/// $0.25 a picture at the sizes asked. High drew every picture of a
+/// one-minute video at a quarter of a dollar (the owner, 28 Nov).
+pub const OPENAI_QUALITIES: [&str; 3] = ["low", "medium", "high"];
+
+/// The quality OpenAI is asked for: one it takes, medium when none is set.
+fn openai_quality(quality: &str) -> &'static str {
+    OPENAI_QUALITIES
+        .iter()
+        .find(|known| **known == quality.trim())
+        .copied()
+        .unwrap_or("medium")
+}
 /// The Gemini picture model used when none is named: Gemini 2.5 Flash
 /// Image. A model whose name starts with `imagen` is run as Imagen.
 pub const GEMINI_IMAGE_MODEL: &str = "gemini-2.5-flash-image";
@@ -54,6 +68,9 @@ pub enum Pictures {
         key: String,
         /// The model; empty for [`OPENAI_IMAGE_MODEL`].
         model: String,
+        /// How finely it draws: one of [`OPENAI_QUALITIES`]; empty for
+        /// medium.
+        quality: String,
     },
     /// Google's Gemini image model, or Imagen.
     Gemini {
@@ -78,7 +95,11 @@ impl Pictures {
             Pictures::Replicate { token, model } => {
                 providers::replicate_image(token, model, prompt, aspect, dir, stem)
             }
-            Pictures::OpenAi { key, model } => openai_image(key, model, prompt, aspect, dir, stem),
+            Pictures::OpenAi {
+                key,
+                model,
+                quality,
+            } => openai_image(key, model, quality, prompt, aspect, dir, stem),
             Pictures::Gemini { key, model } => gemini_image(key, model, prompt, aspect, dir, stem),
         }
     }
@@ -97,9 +118,20 @@ impl Pictures {
     ) -> Result<PathBuf, String> {
         match self {
             Pictures::Replicate { .. } => Err("Replicate's pictures are not edited".to_owned()),
-            Pictures::OpenAi { key, model } => {
-                openai_edit(key, model, from, &edit_prompt(prompt), aspect, dir, stem)
-            }
+            Pictures::OpenAi {
+                key,
+                model,
+                quality,
+            } => openai_edit(
+                key,
+                model,
+                quality,
+                from,
+                &edit_prompt(prompt),
+                aspect,
+                dir,
+                stem,
+            ),
             Pictures::Gemini { key, model } => {
                 gemini_edit(key, model, from, &edit_prompt(prompt), dir, stem)
             }
@@ -122,9 +154,14 @@ impl Pictures {
             Pictures::Replicate { .. } => {
                 Err("Replicate's pictures are not drawn from another".to_owned())
             }
-            Pictures::OpenAi { key, model } => openai_edit(
+            Pictures::OpenAi {
                 key,
                 model,
+                quality,
+            } => openai_edit(
+                key,
+                model,
+                quality,
                 portrait,
                 &character_prompt(prompt),
                 aspect,
@@ -356,6 +393,7 @@ fn decoded(data: &str, service: &str) -> Result<Vec<u8>, String> {
 fn openai_image(
     key: &str,
     model: &str,
+    quality: &str,
     prompt: &str,
     aspect: &str,
     dir: &Path,
@@ -377,7 +415,7 @@ fn openai_image(
             "model": model,
             "prompt": prompt,
             "size": openai_size(aspect),
-            "quality": "high",
+            "quality": openai_quality(quality),
             "n": 1,
         }))
         .map_err(|error| refused("OpenAI", error))?
@@ -442,9 +480,11 @@ fn multipart(fields: &[(&str, &str)], file: (&str, &str, &[u8])) -> (String, Vec
 }
 
 /// `from` edited by OpenAI's image model.
+#[allow(clippy::too_many_arguments)]
 fn openai_edit(
     key: &str,
     model: &str,
+    quality: &str,
     from: &Path,
     prompt: &str,
     aspect: &str,
@@ -465,7 +505,7 @@ fn openai_edit(
             ("model", model),
             ("prompt", prompt),
             ("size", openai_size(aspect)),
-            ("quality", "high"),
+            ("quality", openai_quality(quality)),
             ("n", "1"),
         ],
         ("image", "frame.png", &bytes),
@@ -924,6 +964,15 @@ mod tests {
         assert_eq!(openai_size("1:1"), "1024x1024");
         assert_eq!(five_or_ten(4.0), 5);
         assert_eq!(five_or_ten(9.0), 10);
+    }
+
+    /// OpenAI is asked for a quality it takes, medium when none is set.
+    #[test]
+    fn a_picture_is_drawn_at_medium_unless_chosen() {
+        assert_eq!(openai_quality(""), "medium");
+        assert_eq!(openai_quality("high"), "high");
+        assert_eq!(openai_quality(" low "), "low");
+        assert_eq!(openai_quality("ultra"), "medium");
     }
 
     /// A picture drawn from a portrait keeps the character, not the

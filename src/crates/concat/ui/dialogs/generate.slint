@@ -172,6 +172,8 @@ export struct GenerateSheetData {
     picture-models: [string],
     picture-model-index: int,
     picture-models-note: string,
+    /// How finely OpenAI draws: 0 low, 1 medium, 2 high.
+    picture-quality: int,
     /// The chosen clip maker's key, Kling's secret, the model and its
     /// default.
     clip-key: string,
@@ -1180,6 +1182,21 @@ export component GenerateDialog inherits Modal {
                                 technical: true;
                                 placeholder: root.data.picture-model-default;
                                 edited(text) => { root.text-edited(22, text); }
+                            }
+                        }
+
+                        // OpenAI's quality: a quarter of a dollar a picture
+                        // at high, six cents at medium.
+                        if root.data.shots == 1 && root.data.picture-maker == 1: DialogRow {
+                            label: I18n.t("generate.openaiQuality");
+                            Select {
+                                options: [
+                                    I18n.t("generate.qualityLow"),
+                                    I18n.t("generate.qualityMedium"),
+                                    I18n.t("generate.qualityHigh"),
+                                ];
+                                current: root.data.picture-quality;
+                                changed(index) => { root.choice-changed(27, index); }
                             }
                         }
 
