@@ -93,6 +93,7 @@ use panes::export::ExportMsg;
 use panes::generate::GenerateMsg;
 use panes::media_bin::MediaMsg;
 use panes::monitor::MonitorMsg;
+use panes::montage::MontageMsg;
 use panes::project::ProjectMsg;
 use panes::relink::RelinkMsg;
 use panes::settings::SettingsMsg;
@@ -1679,6 +1680,24 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     }));
     editor.on_speak(on_window!(|state| {
         state.handle(Msg::Speech(SpeechMsg::Open));
+    }));
+    editor.on_smart_edit(on_window!(|state| {
+        state.handle(Msg::Montage(MontageMsg::Open));
+    }));
+    app.on_montage_closed(on_window!(|state| {
+        state.handle(Msg::Montage(MontageMsg::Close));
+    }));
+    app.on_montage_ask_edited(on_window!(|state, text: SharedString| {
+        state.handle(Msg::Montage(MontageMsg::AskEdited(text.to_string())));
+    }));
+    app.on_montage_begin(on_window!(|state| {
+        state.handle(Msg::Montage(MontageMsg::Begin));
+    }));
+    app.on_montage_apply(on_window!(|state| {
+        state.handle(Msg::Montage(MontageMsg::Apply));
+    }));
+    app.on_montage_discard(on_window!(|state| {
+        state.handle(Msg::Montage(MontageMsg::Discard));
     }));
     editor.on_long_video(on_window!(|state| {
         state.handle(Msg::Generate(GenerateMsg::Open));

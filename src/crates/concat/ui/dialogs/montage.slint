@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Jareer and Concat contributors
+
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { Glyph, Icon } from "../icons.slint";
+import { Button, CopyChip, DialogSection, Modal, Progress } from "../primitives/modal.slint";
+
+// Smart edit: what the tray's Smart edit tool opens.
+//
+// One box for what the person wants - "faster", "take out the pauses",
+// or nothing for a montage as a good editor would cut it - and one button.
+// The writer reads the timeline and answers with edits, each with why;
+// they are listed here to read, and nothing changes until Apply, which
+// lays them all down as one undo step. While the writer reads, the sheet
+// is a bar.
+
+export struct MontageSheetData {
+    open: bool,
+    /// What the person asks for.
+    ask: string,
+    running: bool,
+    /// Why the last run failed, or what the writer said when it changed
+    /// nothing.
+    message: string,
+    /// The writer's sentence on its montage.
+    summary: string,
+    /// A montage is waiting to be applied.
+    ready: bool,
+    /// Its edits, one line each, with why.
+    lines: [string],
+}
+
+export component MontageDialog inherits Modal {
+    in property <MontageSheetData> data;
+
+    callback ask-edited(text: string);
+    callback begin();
+    callback apply();
+    callback discard();
+
+    open: root.data.open;
+    title: I18n.t("montage.title");
+    glyph: Glyph.sparkle;
+    surface-width: 500px;
+    dismissable: !root.data.running;
+
+    // The words being typed, held apart from `data.ask` as the captions
+    // sheet holds its script: a TextInput's binding is dropped on the first
+    // keystroke.
+    property <string> draft;
+    property <bool> typing;
+    changed data => {
+        if (!root.typing) {
+            root.draft = root.data.ask;
+        }
+    }
+    init => { root.draft = root.data.ask; }
+
+    VerticalLayout {
+        if !root.data.running && !root.data.ready: DialogSection {
+            first: true;
+            title: I18n.t("montage.ask");
+
+            Rectangle {
+                height: 84px;
+                border-radius: Theme.r;
+                background: Theme.well;
+                border-width: 1px;
+                border-color: ask.has-focus ? Theme.accent : Theme.line;
+                clip: true;
+
+                ask := TextInput {
+                    x: 10px;
+                    y: 8px;
+                    width: parent.width - 20px;
+                    height: parent.height - 16px;
+                    text <=> root.draft;
+                    color: Theme.fg;
+                    font-size: Theme.fs-lg;
+                    single-line: false;
+                    wrap: word-wrap;
+                    selection-background-color: Theme.accent;
+                    selection-foreground-color: Theme.on-accent;
+                    changed has-focus => { root.typing = self.has-focus; }
+                    edited => { root.ask-edited(self.text); }
+                    key-pressed(event) => {
+                        if (event.text == Key.Home) {
+                            self.set-selection-offsets(0, 0);
+                            return accept;
+                        }
+                        if (event.text == Key.End) {
+                            self.set-selection-offsets(1000000000, 1000000000);
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+
+                if root.draft == "" && !ask.has-focus: Text {
+                    x: 10px;
+                    y: 8px;
+                    width: parent.width - 20px;
+                    text: I18n.t("montage.askHint");
+                    color: Theme.fg-dim;
+                    font-size: Theme.fs-lg;
+                    wrap: word-wrap;
+                }
+            }
+
+            Text {
+                text: I18n.t("montage.about");
+                color: Theme.fg-dim;
+                font-size: Theme.fs-sm;
+                wrap: word-wrap;
+            }
+        }
+
+        if root.data.ready: DialogSection {
+            first: true;
+            title: I18n.t("montage.edits");
+
+            if root.data.summary != "": Text {
+                text: root.data.summary;
+                color: Theme.fg;
+                font-size: Theme.fs;
+                wrap: word-wrap;
+            }
+
+            Rectangle {
+                height: Math.min(260px, root.data.lines.length * 26px + 12px);
+                border-radius: Theme.r;
+                background: Theme.well;
+                clip: true;
+
+                Flickable {
+                    viewport-height: list.preferred-height;
+
+                    list := VerticalLayout {
+                        padding: 6px;
+                        spacing: 2px;
+                        for line in root.data.lines: Text {
+                            text: line;
+                            color: Theme.fg;
+                            font-size: Theme.fs-sm;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            Text {
+                text: I18n.t("montage.undoHint");
+                color: Theme.fg-dim;
+                font-size: Theme.fs-sm;
+                wrap: word-wrap;
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+
+        VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+
+            if root.data.message != "": Rectangle {
+                border-radius: Theme.r;
+                background: Theme.danger-soft;
+
+                HorizontalLayout {
+                    padding: 10px;
+                    spacing: 8px;
+
+                    VerticalLayout {
+                        alignment: start;
+                        Icon { glyph: Glyph.info; size: 13px; tint: Theme.danger; }
+                    }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.data.message;
+                        color: Theme.danger;
+                        font-size: Theme.fs-sm;
+                        wrap: word-wrap;
+                    }
+
+                    VerticalLayout {
+                        alignment: start;
+                        CopyChip { text: root.data.message; }
+                    }
+                }
+            }
+
+            if root.data.running: VerticalLayout {
+                spacing: 8px;
+
+                Text {
+                    text: I18n.t("montage.working");
+                    color: Theme.fg;
+                    font-size: Theme.fs;
+                }
+
+                Progress {
+                    value: 0;
+                    ceiling: 0.9;
+                    step: 25s;
+                    live: true;
+                }
+            }
+
+            if root.data.ready: HorizontalLayout {
+                spacing: 8px;
+
+                Button {
+                    horizontal-stretch: 1;
+                    label: I18n.t("montage.discard");
+                    glyph: Glyph.close;
+                    ghost: true;
+                    clicked => { root.discard(); }
+                }
+
+                Button {
+                    horizontal-stretch: 1;
+                    primary: true;
+                    glyph: Glyph.sparkle;
+                    label: I18n.t("montage.apply");
+                    clicked => { root.apply(); }
+                }
+            }
+
+            if !root.data.running && !root.data.ready: Button {
+                block: true;
+                primary: true;
+                large: true;
+                glyph: Glyph.sparkle;
+                label: I18n.t("montage.begin");
+                clicked => { root.begin(); }
+            }
+        }
+    }
+}

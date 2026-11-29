@@ -184,6 +184,8 @@ export struct GenerateSheetData {
     clip-model-default: string,
     /// Export the finished cut without being asked.
     auto-export: bool,
+    /// Smart edit the finished cut before it is exported.
+    montage: bool,
     elevenlabs-key: string,
     elevenlabs-voice: string,
     /// 0 multilingual v2, 1 v3.
@@ -1883,6 +1885,25 @@ export component GenerateDialog inherits Modal {
                                 Switch {
                                     checked: root.data.auto-export;
                                     toggled(on) => { root.toggled(2, on); }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: I18n.t("generate.montageAfter");
+                                color: Theme.fg;
+                                font-size: Theme.fs;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Switch {
+                                    checked: root.data.montage;
+                                    toggled(on) => { root.toggled(9, on); }
                                 }
                             }
                         }

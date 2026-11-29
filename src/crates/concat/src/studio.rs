@@ -923,6 +923,7 @@ pub struct Studio {
     pub captions: crate::panes::captions::CaptionsPane,
     pub speech: crate::panes::speech::SpeechPane,
     pub generate: crate::panes::generate::GeneratePane,
+    pub montage: crate::panes::montage::MontagePane,
     /// A file from the library lent the monitor and the speakers; see
     /// `crate::source`.
     pub source: Option<crate::source::Source>,
@@ -2170,6 +2171,7 @@ impl Studio {
             captions: crate::panes::captions::CaptionsPane::default(),
             speech: crate::panes::speech::SpeechPane::default(),
             generate: crate::panes::generate::GeneratePane::default(),
+            montage: crate::panes::montage::MontagePane::default(),
             source: None,
             meters: crate::meters::MeterFeed::default(),
             voiceover: crate::panes::voiceover::VoiceoverPane::default(),
@@ -7489,6 +7491,11 @@ impl Studio {
                 pane.update(msg, self);
                 self.generate = pane;
             }
+            crate::panes::Msg::Montage(msg) => {
+                let mut pane = std::mem::take(&mut self.montage);
+                pane.update(msg, self);
+                self.montage = pane;
+            }
             crate::panes::Msg::Voiceover(msg) => {
                 let mut pane = std::mem::take(&mut self.voiceover);
                 pane.update(msg, self);
@@ -9632,6 +9639,7 @@ impl Studio {
                 .collect(),
         );
         app.set_captions(self.captions.data(self));
+        app.set_montage(self.montage.data());
         let voices = installed(&self.settings.voices);
         sync(
             &models.speech_models,

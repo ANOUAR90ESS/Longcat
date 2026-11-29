@@ -19,6 +19,7 @@ pub mod export;
 pub mod generate;
 pub mod media_bin;
 pub mod monitor;
+pub mod montage;
 pub mod pace;
 pub mod project;
 pub mod relink;
@@ -55,6 +56,8 @@ pub enum Msg {
     Voiceover(voiceover::VoiceoverMsg),
     /// To the Long video sheet.
     Generate(generate::GenerateMsg),
+    /// To the Smart edit sheet.
+    Montage(montage::MontageMsg),
 }
 
 /// What a message says in the log: the activity trail of what the person

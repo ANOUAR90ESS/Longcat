@@ -204,6 +204,7 @@ export component TimelineTray inherits Rectangle {
     callback delete-selected();
     callback captions();
     callback speak();
+    callback smart-edit();
     callback record-voiceover();
     /// Add a lane: on top of the stack, or with `bottom` under it.
     callback add-track(bottom: bool);
@@ -382,6 +383,12 @@ export component TimelineTray inherits Rectangle {
             label: I18n.t("tray.textToSpeech");
             icon-size: 16px;
             clicked => { root.speak(); }
+        }
+        TrayButton {
+            glyph: Glyph.sparkle;
+            label: I18n.t("montage.title");
+            icon-size: 16px;
+            clicked => { root.smart-edit(); }
         }
         // A voiceover: the picture rolls from the playhead and the words go
         // onto a lane under it. The same button stops the take.

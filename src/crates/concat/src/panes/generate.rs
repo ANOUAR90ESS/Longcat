@@ -46,6 +46,7 @@ use crate::host::{image_at, on_ui, on_ui_in_project, spawn, spawn_in_project};
 use crate::i18n::{t, tf};
 use crate::panes::Msg;
 use crate::panes::export::ExportMsg;
+use crate::panes::montage::MontageMsg;
 use crate::panes::settings::installed;
 use crate::studio::Studio;
 use crate::ui::{GenerateSheetData, NicheRow, PlanRow, ScriptRow, ScriptSheetData, ShortResult};
@@ -717,6 +718,10 @@ impl GeneratePane {
                 }
                 8 => {
                     studio.prefs.generate.picture_check = Some(on);
+                    studio.save_generate();
+                }
+                9 => {
+                    studio.prefs.generate.montage = Some(on);
                     studio.save_generate();
                 }
                 _ => {}
@@ -3635,10 +3640,21 @@ impl GeneratePane {
                         false => studio.notify(&said.join(" "), false),
                     }
                 }
-                if studio.prefs.generate.auto_export.unwrap_or(true)
-                    && let Some(job) = self.job(studio)
-                {
-                    export(job.dir, &board.title);
+                let export_to = match studio.prefs.generate.auto_export.unwrap_or(true) {
+                    true => self.job(studio).map(|job| (job.dir, board.title.clone())),
+                    false => None,
+                };
+                if studio.prefs.generate.montage.unwrap_or(false) {
+                    // Smart edited first, and exported once it is.
+                    let heard = heard_of(captioned.as_deref().unwrap_or(&placements));
+                    on_ui(move |studio, _, _| {
+                        studio.handle(Msg::Montage(MontageMsg::AfterCut {
+                            heard,
+                            export: export_to,
+                        }));
+                    });
+                } else if let Some((folder, title)) = export_to {
+                    export(folder, &title);
                 }
             }
             Err(error) => self.message = error,
@@ -3854,6 +3870,7 @@ impl GeneratePane {
             }
             .into(),
             auto_export: prefs.auto_export.unwrap_or(true),
+            montage: prefs.montage.unwrap_or(false),
             sounds: prefs.sounds.unwrap_or(true),
             format: prefs.format.min(VideoFormat::ALL.len() - 1) as i32,
             structure: prefs.structure.as_str().into(),
@@ -4216,7 +4233,7 @@ impl GeneratePane {
 /// would, into the job's folder under the video's title: the last step of
 /// a run nobody has to watch. Posted for the next turn, so it starts once
 /// the cut is published and the sheet's own state is its to change.
-fn export(folder: PathBuf, title: &str) {
+pub(crate) fn export(folder: PathBuf, title: &str) {
     let name = file_stem(title);
     let folder = folder.to_string_lossy().into_owned();
     on_ui(move |studio, _, _| {
@@ -4226,6 +4243,23 @@ fn export(folder: PathBuf, title: &str) {
         // Overwrite: a run made again replaces its own file, not asks.
         studio.handle(Msg::Export(ExportMsg::Overwrite));
     });
+}
+
+/// The words the cut's captions say, in timeline seconds: what a Smart
+/// edit after the cut is told is heard.
+fn heard_of(placements: &[plan::Placement]) -> Vec<concat_generate::montage::Heard> {
+    placements
+        .iter()
+        .filter(|placement| placement.kind == plan::Kind::Caption)
+        .filter_map(|placement| {
+            let text = placement.text.as_deref()?.trim();
+            (!text.is_empty()).then(|| concat_generate::montage::Heard {
+                start: placement.start,
+                end: placement.start + placement.length,
+                text: text.to_owned(),
+            })
+        })
+        .collect()
 }
 
 /// Writes the cut's captions as `<title>.srt` in the job's folder - beside

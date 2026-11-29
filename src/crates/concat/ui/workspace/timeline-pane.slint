@@ -79,6 +79,7 @@ export component TimelinePane inherits Rectangle {
     callback delete-selected();
     callback captions();
     callback speak();
+    callback smart-edit();
     callback record-voiceover();
     callback add-track(bottom: bool);
     callback zoom-to-fit(width: length);
@@ -355,6 +356,7 @@ export component TimelinePane inherits Rectangle {
             delete-selected => { root.delete-selected(); }
             captions => { root.captions(); }
             speak => { root.speak(); }
+            smart-edit => { root.smart-edit(); }
             record-voiceover => { root.record-voiceover(); }
             add-track(bottom) => { root.add-track(bottom); }
             fit => { root.zoom-to-fit(lanes.width); }
