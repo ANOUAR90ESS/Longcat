@@ -753,6 +753,36 @@ illustration.
   look's design system in place of the usual one, and every explainer it
   designs is held to the look's ground (`ShortLook::dress`).
 
+## Smart edit: the writer cuts the timeline (owner, 29 Nov)
+
+The owner asked for ChatGPT or Claude to do the montage after a video is
+made - cut, sound, assembly - in the editor itself. Every edit the editor
+makes is already a command as data, so the writer can answer in edits the
+editor lays down; it reads the cut as words, since it cannot watch it.
+
+- ✅ Stage A - after the cut: a switch in the Long video sheet ("Smart
+  edit before export", off by default) runs the montage on the finished
+  cut, told the narration's words from its captions, lays the edits down
+  as soon as they come back, and exports after.
+- ✅ Stage B - a Smart edit tool in the tray, and on the phone's bar,
+  for any timeline - a video shot by hand too. Where each sound goes
+  quiet is read from the waveforms the timeline already draws; the
+  writer's edits are listed, each with why, and nothing changes until
+  Apply, one undo step. A timeline changed in between is read again.
+- ✅ Stage C - the sheet's box takes a request in the person's words
+  ("faster", "take out the part about...", "music lower"); empty, it
+  edits as a good editor would.
+- `concat-generate::montage`: the cut told in words (clips, lanes, words
+  heard, quiet stretches), one call to the writer with a small
+  vocabulary - cut a span from every lane but the music's and close up,
+  remove a clip, volume, fades, a transition, a slow push in, a move -
+  and each laid down through the editor's own commands. Edits that keep
+  time go first and cuts latest first, so every time the writer gave is
+  one of the cut as it was told. Unasked, cuts take out at most half the
+  cut; music plays on whole and is shortened, with a fade, to the new end.
+- Later, if wanted: a few frames shown to a writer that can see, for
+  edits that depend on what a picture shows.
+
 ## "A tale": made-up stories (owner, 27 Nov)
 
 For a friend who makes stories, cartoon or real-looking, for children

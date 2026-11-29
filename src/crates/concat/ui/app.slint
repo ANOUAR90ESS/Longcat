@@ -28,6 +28,7 @@ import { ProjectDialog, ProjectSheetData } from "dialogs/project.slint";
 import { RelinkDialog, RelinkData, MissingMediaItem } from "dialogs/relink.slint";
 import { ConfirmData, ConfirmDialog } from "dialogs/confirm.slint";
 import { CaptionsDialog, CaptionsSheetData } from "dialogs/captions.slint";
+import { MontageDialog, MontageSheetData } from "dialogs/montage.slint";
 import { SpeechDialog, SpeechSheetData } from "dialogs/speech.slint";
 import { GenerateDialog, GenerateSheetData, NicheRow, PlanRow, ShortResult } from "dialogs/generate.slint";
 import { ScriptDialog, ScriptRow, ScriptSheetData } from "dialogs/script.slint";
@@ -120,7 +121,7 @@ export component App inherits Window {
     }
     property <bool> sheet-open: root.export.open || root.settings.open
         || root.project-sheet.open || root.captions.open || root.speech.open
-        || root.generate.open || root.script.open
+        || root.montage.open || root.generate.open || root.script.open
         || root.start.composing;
     changed sheet-open => {
         if (!root.sheet-open) {
@@ -307,6 +308,14 @@ export component App inherits Window {
     callback captions-size-changed(index: int);
     callback captions-begin();
     callback captions-cancel();
+
+    /// Smart edit: the writer edits the timeline.
+    in property <MontageSheetData> montage;
+    callback montage-closed();
+    callback montage-ask-edited(text: string);
+    callback montage-begin();
+    callback montage-apply();
+    callback montage-discard();
 
     in property <SpeechSheetData> speech;
     in property <[string]> speech-models;
@@ -588,6 +597,10 @@ export component App inherits Window {
                 }
                 if (root.captions.open) {
                     if (!root.captions.running) { root.captions-closed(); }
+                    return accept;
+                }
+                if (root.montage.open) {
+                    if (!root.montage.running) { root.montage-closed(); }
                     return accept;
                 }
                 if (root.project-sheet.open) { root.project-closed(); return accept; }
@@ -1007,6 +1020,25 @@ export component App inherits Window {
         size-changed(index) => { root.captions-size-changed(index); }
         begin => { root.captions-begin(); }
         cancel => { root.captions-cancel(); }
+    }
+
+    MontageDialog {
+        fill: root.sheets-fill;
+        inset-top: root.safe-area-insets.top;
+        inset-bottom: root.safe-area-insets.bottom;
+        inset-left: root.safe-area-insets.left;
+        inset-right: root.safe-area-insets.right;
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        data: root.montage;
+
+        closed => { root.montage-closed(); }
+        ask-edited(text) => { root.montage-ask-edited(text); }
+        begin => { root.montage-begin(); }
+        apply => { root.montage-apply(); }
+        discard => { root.montage-discard(); }
     }
 
     SpeechDialog {

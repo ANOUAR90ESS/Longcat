@@ -396,6 +396,9 @@ pub struct GeneratePrefs {
     pub seedance_model: String,
     /// Export the finished cut without being asked; None is yes.
     pub auto_export: Option<bool>,
+    /// Smart edit the finished cut - the writer tightens it - before it is
+    /// exported; off unless turned on, since it is a call to the writer.
+    pub montage: Option<bool>,
     /// The cut's own sounds - a whoosh into a scene, a pop, a chime - and
     /// the music lifted where nobody speaks; on unless turned off.
     pub sounds: Option<bool>,

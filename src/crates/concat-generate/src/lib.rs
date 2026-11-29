@@ -39,6 +39,7 @@ pub mod explainer;
 pub mod identity;
 pub mod job;
 pub mod makers;
+pub mod montage;
 pub mod motion;
 pub mod niche;
 pub mod plan;

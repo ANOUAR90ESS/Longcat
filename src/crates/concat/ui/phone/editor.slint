@@ -703,6 +703,11 @@ export component PhoneEditor inherits Rectangle {
                 clicked => { Editor.captions(); }
             }
             ToolItem {
+                glyph: Glyph.sparkle;
+                label: I18n.t("phone.smartEdit");
+                clicked => { Editor.smart-edit(); }
+            }
+            ToolItem {
                 glyph: Glyph.volume;
                 label: I18n.t("phone.speak");
                 clicked => { Editor.speak(); }
