@@ -782,6 +782,13 @@ editor lays down; it reads the cut as words, since it cannot watch it.
   cut; music plays on whole and is shortened, with a fade, to the new end.
 - Later, if wanted: a few frames shown to a writer that can see, for
   edits that depend on what a picture shows.
+- ✅ On a phone the Long video sheet's Results were cut off at the bottom
+  ("Make it in this language" half hidden, owner, 30 Nov): the script's
+  summary sat in a row beside an icon and buttons, and a wrapped line in
+  a row is given one line's height, so the lines it wrapped onto pushed
+  the section past its end. The summary and each Short's title are lines
+  of their own now, and Results, the video and the Shorts' titles are
+  drawn in the sheet's text colour (they were black on the dark sheet).
 
 ## "A tale": made-up stories (owner, 27 Nov)
 

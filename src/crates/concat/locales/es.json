@@ -288,7 +288,7 @@
   "generate.draftCardsHint": "Una tarjeta de color por toma, gratis e instantánea: juzga primero el ritmo y luego haz las tomas reales.",
   "generate.editScript": "Editar guion",
   "generate.exportWhenDone": "Exportar al terminar",
-  "generate.montageAfter": "Edición inteligente antes de exportar (el guionista ajusta el montaje)",
+  "generate.montageAfter": "Edición inteligente antes de exportar",
   "generate.format": "Formato",
   "generate.formatCustom": "Mis propios ajustes",
   "generate.formatCustomHint": "Un formato fija el encuadre, la duración y el estilo para un tipo de vídeo, y le da su estructura al guionista. Después puedes cambiar lo que quieras.",

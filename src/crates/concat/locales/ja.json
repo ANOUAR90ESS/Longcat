@@ -288,7 +288,7 @@
   "generate.draftCardsHint": "A colour card for every shot, free and instant: judge the pacing first, then make the real shots.",
   "generate.editScript": "Edit script",
   "generate.exportWhenDone": "Export when done",
-  "generate.montageAfter": "Smart edit before export (the writer tightens the cut)",
+  "generate.montageAfter": "Smart edit before export",
   "generate.format": "Format",
   "generate.formatCustom": "My own settings",
   "generate.formatCustomHint": "A format sets the frame, the length and the look for one kind of video, and tells the writer its shape. You can still change anything after.",
