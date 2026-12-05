@@ -21,7 +21,13 @@ fn main() {
     // loads on them: the app's own library is linked with its segments
     // 16 KB apart. Here and not in .cargo/config.toml, whose flags for the
     // target give way to the RUSTFLAGS cargo-apk sets for its own linking.
-    println!("cargo:rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
+    // The arm64 build only: it is the one phones and Play get. The x86_64
+    // build is the emulator's, and with the flag its build stopped
+    // answering at the same point twice (5 Dec), where it had built in 25
+    // minutes without it.
+    if target.starts_with("aarch64") {
+        println!("cargo:rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
+    }
 
     let release = std::env::var("PROFILE").as_deref() == Ok("release");
     let out_dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
