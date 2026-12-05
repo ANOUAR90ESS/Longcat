@@ -16,6 +16,13 @@ fn main() {
         return;
     }
 
+    // Android 15 and later phones may run with 16 KB memory pages, and
+    // Google Play takes an app only when every native library it carries
+    // loads on them: the app's own library is linked with its segments
+    // 16 KB apart. Here and not in .cargo/config.toml, whose flags for the
+    // target give way to the RUSTFLAGS cargo-apk sets for its own linking.
+    println!("cargo:rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
+
     let release = std::env::var("PROFILE").as_deref() == Ok("release");
     let out_dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
     let classes = out_dir.join("java");

@@ -65,9 +65,7 @@ case "$target" in
       shim=$workspace/vendor/shim/$target
       mkdir -p "$shim"
       printf '!<arch>\n' > "$shim/libggml-blas.a"
-      # RUSTFLAGS takes the place of .cargo/config.toml's flags for the
-      # target, so the 16 KB page alignment set there is named again.
-      echo "export RUSTFLAGS='-L native=$shim -C link-arg=-Wl,-z,max-page-size=16384'"
+      echo "export RUSTFLAGS='-L native=$shim'"
     fi
     ;;
   aarch64-apple-ios)
