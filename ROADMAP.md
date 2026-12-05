@@ -773,6 +773,13 @@ description, and an AAB to upload to Google Play.
   English, Arabic, Spanish and French; the 512 icon and the 1024 x 500
   feature graphic (`store/make_graphics.py`); the Play Console's forms
   answered (`store/README.md`); a privacy policy (`PRIVACY.md`).
+- ✅ 16 KB pages, for real: alpha.58's library was still 4 KB aligned,
+  as the flag in `.cargo/config.toml` gives way to the RUSTFLAGS cargo-apk
+  sets. The flag is now `concat-android`'s build script's
+  (`rustc-link-arg-cdylib`), and the bundle step refuses any library not
+  aligned to 16 KB, so it cannot slip through again. For the arm64
+  build only, the one phones and Play get: with the flag, the emulator's
+  x86_64 build stopped answering at the same point twice.
 - ⏳ Phone screenshots: taken by the owner on the phone.
 - ⏳ A way to report offensive AI output from inside the app, which
   Play's AI-generated content policy asks of an app like this, before the
