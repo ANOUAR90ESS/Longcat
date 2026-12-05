@@ -288,7 +288,7 @@
   "generate.draftCardsHint": "Une carte de couleur par plan, gratuite et immédiate : jugez d’abord le rythme, puis faites les vrais plans.",
   "generate.editScript": "Modifier le script",
   "generate.exportWhenDone": "Exporter à la fin",
-  "generate.montageAfter": "Montage intelligent avant l'export (le scénariste resserre le montage)",
+  "generate.montageAfter": "Montage intelligent avant l'export",
   "generate.format": "Format",
   "generate.formatCustom": "Mes propres réglages",
   "generate.formatCustomHint": "Un format fixe le cadre, la durée et le style pour un type de vidéo, et donne sa structure à l'auteur. Vous pouvez encore tout changer ensuite.",

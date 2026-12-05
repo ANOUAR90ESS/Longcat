@@ -875,22 +875,21 @@ export component GenerateDialog inherits Modal {
                             }
                         }
 
+                        // The summary on a line of its own, its buttons
+                        // under it: a wrapped text beside an icon and a
+                        // button was given one line's height, and on a
+                        // phone the lines it wrapped onto pushed the rest of
+                        // the section down past its end.
+                        if root.data.has-script: Text {
+                            text: "✓ " + root.data.script-summary;
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-sm;
+                            wrap: word-wrap;
+                        }
+
                         if root.data.has-script: HorizontalLayout {
+                            alignment: start;
                             spacing: 8px;
-
-                            VerticalLayout {
-                                alignment: center;
-                                Icon { glyph: Glyph.check; size: 13px; tint: Theme.accent; }
-                            }
-
-                            Text {
-                                horizontal-stretch: 1;
-                                text: root.data.script-summary;
-                                color: Theme.fg-muted;
-                                font-size: Theme.fs-sm;
-                                vertical-alignment: center;
-                                wrap: word-wrap;
-                            }
 
                             Button {
                                 label: I18n.t("generate.editScript");
@@ -923,6 +922,7 @@ export component GenerateDialog inherits Modal {
                         // takes its place.
                         if root.data.results: Text {
                             text: I18n.t("generate.results");
+                            color: Theme.fg;
                             font-size: Theme.fs-lg;
                             font-weight: Theme.weight-title;
                         }
@@ -932,6 +932,7 @@ export component GenerateDialog inherits Modal {
 
                             Text {
                                 text: "🎬 " + I18n.t("generate.theVideo");
+                                color: Theme.fg;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
                                 wrap: word-wrap;
@@ -944,38 +945,45 @@ export component GenerateDialog inherits Modal {
                             }
                         }
 
-                        for short[index] in root.data.shorts: HorizontalLayout {
-                            spacing: 8px;
+                        // A Short's title on a line of its own, for the
+                        // same reason as the script's summary.
+                        for short[index] in root.data.shorts: VerticalLayout {
+                            spacing: 2px;
 
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                alignment: center;
-
-                                Text {
-                                    text: "📱 " + short.title;
-                                    wrap: word-wrap;
-                                }
-
-                                Text {
-                                    text: short.state == 2 ? I18n.t("generate.shortReady")
-                                        : short.state == 1 ? I18n.t("generate.shortMaking")
-                                        : I18n.t("generate.shortNotMade");
-                                    color: short.state == 2 ? Theme.accent : Theme.fg-dim;
-                                    font-size: Theme.fs-sm;
-                                }
+                            Text {
+                                text: "📱 " + short.title;
+                                color: Theme.fg;
+                                wrap: word-wrap;
                             }
 
-                            if short.state == 0: Button {
-                                label: I18n.t("generate.create");
-                                glyph: Glyph.film;
-                                enabled: !root.data.running;
-                                clicked => { root.make-short(index); }
-                            }
+                            HorizontalLayout {
+                                spacing: 8px;
 
-                            if short.state == 2: Button {
-                                label: I18n.t("generate.open");
-                                ghost: true;
-                                clicked => { root.open-short(index); }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+
+                                    Text {
+                                        text: short.state == 2 ? I18n.t("generate.shortReady")
+                                            : short.state == 1 ? I18n.t("generate.shortMaking")
+                                            : I18n.t("generate.shortNotMade");
+                                        color: short.state == 2 ? Theme.accent : Theme.fg-dim;
+                                        font-size: Theme.fs-sm;
+                                    }
+                                }
+
+                                if short.state == 0: Button {
+                                    label: I18n.t("generate.create");
+                                    glyph: Glyph.film;
+                                    enabled: !root.data.running;
+                                    clicked => { root.make-short(index); }
+                                }
+
+                                if short.state == 2: Button {
+                                    label: I18n.t("generate.open");
+                                    ghost: true;
+                                    clicked => { root.open-short(index); }
+                                }
                             }
                         }
 

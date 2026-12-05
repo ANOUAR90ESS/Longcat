@@ -288,7 +288,7 @@
   "generate.draftCardsHint": "بطاقة ملونة لكل لقطة، مجاناً وفوراً: راجع الإيقاع أولاً ثم ولّد اللقطات الحقيقية.",
   "generate.editScript": "تحرير السكربت",
   "generate.exportWhenDone": "التصدير تلقائياً عند الانتهاء",
-  "generate.montageAfter": "مونتاج ذكي قبل التصدير (الكاتب يشدّ الإيقاع)",
+  "generate.montageAfter": "مونتاج ذكي قبل التصدير",
   "generate.format": "القالب",
   "generate.formatCustom": "إعداداتي الخاصة",
   "generate.formatCustomHint": "القالب يضبط الإطار والمدة والأسلوب لنوع واحد من الفيديو، ويعطي الكاتب بنيته. يمكنك تغيير أي شيء بعد ذلك.",
