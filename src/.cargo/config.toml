@@ -16,3 +16,13 @@
 # in Cargo.toml for what it is and why it is quick.
 [alias]
 dev = "run --bin concat --profile quick"
+
+# Android 15 and later phones may run with 16 KB memory pages, and Google
+# Play takes an app only when every native library it carries loads on
+# them: the app's own library is linked with segments 16 KB apart. The
+# prebuilt ones (ONNX Runtime, sherpa-onnx, libc++) already are.
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+
+[target.x86_64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]

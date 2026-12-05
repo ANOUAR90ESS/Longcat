@@ -753,6 +753,31 @@ illustration.
   look's design system in place of the usual one, and every explainer it
   designs is held to the look's ground (`ShortLook::dress`).
 
+## Google Play (owner, 5 Dec)
+
+The owner asked for the store listing's graphics, its title and
+description, and an AAB to upload to Google Play.
+
+- ✅ The bundle: each release makes `LongCut-<version>-android-arm64.aab`
+  from the finished APK (`scripts/ci/android-bundle.py`: aapt2 converts
+  its manifest and resources to the bundle's form, bundletool builds the
+  one module) and signs it with the repository's key, Play's upload key.
+  Built on every run, so a pull request shows it still builds.
+- ✅ What Play takes since 31 Aug 2026: the app targets Android 16 (API
+  36); the back key and a tablet's rotation are kept as before in the
+  manifest (predictive back opted out, the activity upright on a large
+  screen); the app's own library is linked for 16 KB memory pages (the
+  prebuilt ones already were); the version code rises with each release,
+  read from its tag.
+- ✅ The listing in `store/`: name, short and full description in
+  English, Arabic, Spanish and French; the 512 icon and the 1024 x 500
+  feature graphic (`store/make_graphics.py`); the Play Console's forms
+  answered (`store/README.md`); a privacy policy (`PRIVACY.md`).
+- ⏳ Phone screenshots: taken by the owner on the phone.
+- ⏳ A way to report offensive AI output from inside the app, which
+  Play's AI-generated content policy asks of an app like this, before the
+  first public release.
+
 ## Smart edit: the writer cuts the timeline (owner, 29 Nov)
 
 The owner asked for ChatGPT or Claude to do the montage after a video is

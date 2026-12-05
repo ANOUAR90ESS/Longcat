@@ -51,7 +51,10 @@ resources = "res"
 [package.metadata.android.sdk]
 # Android 8.0: AAudio, the audio path the engine plays through.
 min_sdk_version = 26
-target_sdk_version = 35
+# Android 16: what Google Play takes since 31 Aug 2026. The two behaviours
+# it changes for this app - the back key and a tablet's rotation - are
+# kept as they were by the manifest CI writes (scripts/ci/android-service.py).
+target_sdk_version = 36
 
 # Speech models are downloaded on first use.
 [[package.metadata.android.uses_permission]]
