@@ -67,6 +67,8 @@ BUNDLES = [
     ("windows", "aarch64", "setup", "LongCut-{v}-windows-aarch64-setup.exe"),
     ("windows", "aarch64", "msi", "LongCut-{v}-windows-aarch64.msi"),
     ("android", "arm64", "apk", "LongCut-{v}-android-arm64.apk"),
+    # For Google Play, which takes a bundle; a phone installs the APK.
+    ("android", "arm64", "aab", "LongCut-{v}-android-arm64.aab"),
     ("ios", "arm64", "ipa", "LongCut-{v}-ios-arm64.ipa"),
 ]
 

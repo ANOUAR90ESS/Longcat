@@ -183,10 +183,12 @@ jobs:
       # and a slow test are told apart by which step ran out of time. One
       # job at a time and no debug info, to stay inside the runner's
       # memory; the run below finds everything already built. One job at a
-      # time from a cold cache (a new fork, a tag's first run) takes past
-      # 25 minutes, so the limit is the Windows build's 60.
+      # time from a cold cache (a new fork, a tag's first run, or the cache
+      # gone after a week without a run) took past 70 minutes on 5 Dec
+      # 2026 and ran out of the 60 it had, failing a release and a pull
+      # request alike; 120 leaves it room inside the job's 215.
       - name: Build the tests
-        timeout-minutes: 60
+        timeout-minutes: 120
         working-directory: src
         env:
           CARGO_PROFILE_DEV_DEBUG: "0"

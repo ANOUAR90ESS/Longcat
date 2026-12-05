@@ -169,6 +169,17 @@ jobs:
       - name: sherpa-onnx for Android
         run: src/scripts/sherpa-mobile.sh ${{ matrix.target }}
 
+      # The app targets Android 16 (API 36), what Google Play takes since
+      # 31 Aug 2026, and cargo-apk links against that platform's jar.
+      - name: Android 16's SDK platform
+        run: |
+          set -euo pipefail
+          sdk=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          if [ ! -f "$sdk/platforms/android-36/android.jar" ]; then
+            yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+          fi
+          ls "$sdk/platforms"
+
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           workspaces: src
@@ -209,14 +220,15 @@ jobs:
           set -euo pipefail
           sdk=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
           tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          jar=$sdk/platforms/android-35/android.jar
+          jar=$sdk/platforms/android-36/android.jar
           [ -f "$jar" ] || jar=$(find "$sdk/platforms" -name android.jar | sort -V | tail -1)
           dex=$(ls -t target/${{ matrix.target }}/release/build/concat-android-*/out/classes.dex | head -1)
           apk=target/release/apk/LongCut.apk
           python3 ../scripts/ci/android-service.py --apk "$apk" \
             --manifest target/release/apk/AndroidManifest.xml \
             --res crates/concat-android/res --dex "$dex" \
-            --aapt "$tools/aapt" --android-jar "$jar" --out "$RUNNER_TEMP/unaligned.apk"
+            --aapt "$tools/aapt" --android-jar "$jar" --out "$RUNNER_TEMP/unaligned.apk" \
+            --tag "${{ github.ref_name }}"
           "$tools/zipalign" -p -f 4 "$RUNNER_TEMP/unaligned.apk" "$apk"
           "$tools/apksigner" sign --ks "$CARGO_APK_RELEASE_KEYSTORE" --ks-pass pass:concat \
             --ks-key-alias concat --key-pass pass:concat "$apk" < /dev/null
@@ -224,6 +236,28 @@ jobs:
           "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/manifest.txt"
           grep -A4 'E: service' "$RUNNER_TEMP/manifest.txt"
           grep -q 'RunService' "$RUNNER_TEMP/manifest.txt"
+
+      # The bundle Google Play takes, made from the APK just finished
+      # (scripts/ci/android-bundle.py): built on every run, so a pull
+      # request shows it still builds, and signed only by a release, in the
+      # step after. bundletool is pinned by version and by digest.
+      - name: Bundle for Google Play
+        if: matrix.ship
+        working-directory: src
+        env:
+          BUNDLETOOL: "1.18.2"
+          BUNDLETOOL_SHA256: 378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584
+        run: |
+          set -euo pipefail
+          sdk=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          jar=$RUNNER_TEMP/bundletool.jar
+          curl -fsSL -o "$jar" "https://github.com/google/bundletool/releases/download/$BUNDLETOOL/bundletool-all-$BUNDLETOOL.jar"
+          echo "$BUNDLETOOL_SHA256  $jar" | sha256sum -c -
+          python3 ../scripts/ci/android-bundle.py --apk target/release/apk/LongCut.apk \
+            --aapt2 "$tools/aapt2" --bundletool "$jar" --out target/release/apk/LongCut.aab
+          java -jar "$jar" dump manifest --bundle target/release/apk/LongCut.aab \
+            | grep -E 'versionCode|targetSdkVersion|RunService'
 
       # A release's APK is signed over again with the repository's key, so
       # it installs over the build before it. Only a release asks (`sign`);
@@ -276,6 +310,15 @@ jobs:
           apk=src/target/release/apk/LongCut.apk
           "$tools/apksigner" sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD \
             --ks-key-alias "$alias" --key-pass env:KEY_PASSWORD "$apk" < /dev/null
+          # The bundle for Google Play, under the same key: the upload key
+          # Play checks every later upload against.
+          aab=src/target/release/apk/LongCut.aab
+          if [ -f "$aab" ]; then
+            jarsigner -keystore "$keystore" -storepass:env KEYSTORE_PASSWORD \
+              -keypass:env KEY_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 \
+              "$aab" "$alias" < /dev/null
+            jarsigner -verify "$aab" | tail -1
+          fi
           rm -f "$keystore"
           "$tools/apksigner" verify --print-certs "$apk"
 
@@ -299,6 +342,9 @@ jobs:
           set -euo pipefail
           mkdir stage
           cp src/target/release/apk/LongCut.apk "stage/LongCut-$VERSION-android-${{ matrix.abi }}.apk"
+          if [ -f src/target/release/apk/LongCut.aab ]; then
+            cp src/target/release/apk/LongCut.aab "stage/LongCut-$VERSION-android-${{ matrix.abi }}.aab"
+          fi
           ls -l stage
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
