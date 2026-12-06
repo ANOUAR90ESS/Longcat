@@ -791,6 +791,11 @@ description, and an AAB to upload to Google Play.
   out of memory, and it stopped answering - seven times on 5-6 Dec, both
   targets. The Android job gets ci.yml's fix, 8 GB more swap, builds two
   crates at a time, and saves its cache even when it fails.
+- ✅ alpha.60 still did not publish: the Android build was cut again with
+  the swap alone, and the Windows test build ran out of memory with two
+  compile jobs. The Android job now also frees disk space as ci.yml's
+  does and logs its disk and memory every minute, so a run cut short says
+  which ran out; the Windows test build compiles one crate at a time.
 - ⏳ Phone screenshots: taken by the owner on the phone.
 - ⏳ A way to report offensive AI output from inside the app, which
   Play's AI-generated content policy asks of an app like this, before the

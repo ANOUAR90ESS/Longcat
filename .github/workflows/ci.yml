@@ -383,15 +383,17 @@ jobs:
       # here on its own. Each step has its own timeout, so a red run says
       # whether the compile was slow, a test failed, or a test hung, and a
       # test that hangs is killed by nextest after its slow-timeout and
-      # reported by name (src/.config/nextest.toml). Two compile jobs: the
-      # runner has the memory for two, and one took most of an hour.
+      # reported by name (src/.config/nextest.toml). One compile job: two
+      # ran the runner out of memory in the alpha.60 release, both rustc
+      # failing "out of memory" at once; one took most of an hour from a
+      # cold cache, so the limit is 100 minutes, inside the job's 135.
       - name: Build the tests (Windows)
         id: build-tests
         if: runner.os == 'Windows'
-        timeout-minutes: 60
+        timeout-minutes: 100
         working-directory: src
         shell: bash
-        run: cargo nextest run --workspace --no-run --build-jobs 2
+        run: cargo nextest run --workspace --no-run --build-jobs 1
       - name: Run the tests (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 30

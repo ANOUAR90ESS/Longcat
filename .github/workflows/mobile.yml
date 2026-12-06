@@ -213,7 +213,18 @@ jobs:
         run: |
           set -o pipefail
           eval "$(scripts/mobile-env.sh ${{ matrix.target }})"
+          # Disk and memory once a minute, beside the build's own output,
+          # so a run cut short says which of the two ran out.
+          ( while sleep 60; do
+              echo "[room] $(date +%T) disk $(df -h / | awk 'NR==2 {print $4" free"}'), memory $(free -m | awk '/Mem/ {print $7" MB available"}'), swap $(free -m | awk '/Swap/ {print $3" MB used"}')"
+            done ) &
+          watch=$!
           cargo apk build --release -p concat-android --target ${{ matrix.target }} 2>&1 | tee build.log
+          built=$?
+          kill "$watch"
+          df -h /
+          free -h
+          exit "$built"
 
       # cargo-apk declares no service and packs no dex, and a Long video
       # run goes on in the background through one (java/RunService.java in
@@ -454,14 +465,21 @@ jobs:
       # was cut with no log, 50 minutes in, seven times on 5-6 Dec, both
       # targets, pull requests and releases alike, where a build that had
       # the memory took 25. The same fix as ci.yml's: more swap, so a
-      # peak slows the build instead of killing the runner. (The Android
-      # SDK lives in /usr/local/lib/android, so nothing is removed here.)
-      - name: Room in memory
+      # peak slows the build instead of killing the runner, and room on
+      # the disk, which a release's build from a cold cache fills (it was
+      # cut the same way in alpha.60 with the swap alone). The toolchains
+      # removed are never used here; the Android SDK, in
+      # /usr/local/lib/android, stays.
+      - name: Room on the disk and in memory
         run: |
+          df -h / /mnt
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+            /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft
           sudo fallocate -l 8G /mnt/more-swap
           sudo chmod 600 /mnt/more-swap
           sudo mkswap /mnt/more-swap
           sudo swapon /mnt/more-swap
+          df -h / /mnt
           free -h
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
