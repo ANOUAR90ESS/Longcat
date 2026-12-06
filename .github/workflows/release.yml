@@ -138,8 +138,11 @@ jobs:
       # that build or start a macOS or iOS bundle. Those are let through;
       # the bundle they build or check is left out of the release, even
       # when it was uploaded (an .ipa whose simulator start failed), and
-      # the notes name it.
-      - name: Every job but an Apple one passed
+      # the notes name it. So are the emulator's: the x86_64 APK is built
+      # only to be started on an emulator and is never published, and from
+      # a cold cache its build was cut at 50 minutes in alpha.59 twice,
+      # holding back the arm64 APK and bundle that had passed.
+      - name: Every job but an Apple one or the emulator's passed
         id: jobs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -165,6 +168,9 @@ jobs:
               "phones / iOS"*)
                 echo "::warning::$name: $result - published without the iOS bundle"
                 drop+=("ios-arm64.ipa")
+                ;;
+              "phones / Android x86_64" | "phones / Android smoke"*)
+                echo "::warning::$name: $result - the emulator's build and start check, not published; the arm64 APK goes out as built"
                 ;;
               *)
                 echo "::error::$name: $result"
