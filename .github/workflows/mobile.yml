@@ -180,10 +180,13 @@ jobs:
           fi
           ls "$sdk/platforms"
 
+      # Saved even when the job fails, as ci.yml's: a run cut short would
+      # otherwise leave the next one to compile everything again.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           workspaces: src
           key: ${{ matrix.target }}
+          cache-on-failure: true
 
       # A release APK has to be signed, and cargo-apk signs it as it builds,
       # so the build runs under a key made for the run. That key installs
@@ -201,8 +204,12 @@ jobs:
           echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=concat" >> "$GITHUB_ENV"
 
       # The build environment first, then the build under it.
+      # Two crates at a time: fewer beside the final link, which wants the
+      # memory most (see "Room in memory").
       - name: Build the APK
         working-directory: src
+        env:
+          CARGO_BUILD_JOBS: "2"
         run: |
           set -o pipefail
           eval "$(scripts/mobile-env.sh ${{ matrix.target }})"
@@ -441,6 +448,21 @@ jobs:
     if: github.workflow == 'Release' || github.event_name == 'workflow_dispatch'
     timeout-minutes: 90
     steps:
+      # Room in memory before the build. Linking the app's library - one
+      # codegen unit under thin LTO - with other crates still compiling
+      # beside it ran the runner out of memory: it stopped answering and
+      # was cut with no log, 50 minutes in, seven times on 5-6 Dec, both
+      # targets, pull requests and releases alike, where a build that had
+      # the memory took 25. The same fix as ci.yml's: more swap, so a
+      # peak slows the build instead of killing the runner. (The Android
+      # SDK lives in /usr/local/lib/android, so nothing is removed here.)
+      - name: Room in memory
+        run: |
+          sudo fallocate -l 8G /mnt/more-swap
+          sudo chmod 600 /mnt/more-swap
+          sudo mkswap /mnt/more-swap
+          sudo swapon /mnt/more-swap
+          free -h
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}

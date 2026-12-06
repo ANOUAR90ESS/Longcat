@@ -786,6 +786,11 @@ description, and an AAB to upload to Google Play.
   cold cache, and Publish took every failure but an Apple one as fatal.
   The emulator's build and start check are let through with a warning,
   as the Apple jobs are.
+- ✅ The cause of the 50-minute cuts: the Android build linking the app's
+  library (one codegen unit, thin LTO) beside other crates ran the runner
+  out of memory, and it stopped answering - seven times on 5-6 Dec, both
+  targets. The Android job gets ci.yml's fix, 8 GB more swap, builds two
+  crates at a time, and saves its cache even when it fails.
 - ⏳ Phone screenshots: taken by the owner on the phone.
 - ⏳ A way to report offensive AI output from inside the app, which
   Play's AI-generated content policy asks of an app like this, before the
