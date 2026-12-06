@@ -780,6 +780,12 @@ description, and an AAB to upload to Google Play.
   aligned to 16 KB, so it cannot slip through again. For the arm64
   build only, the one phones and Play get: with the flag, the emulator's
   x86_64 build stopped answering at the same point twice.
+- ✅ A release no longer waits on the emulator: alpha.59's arm64 APK and
+  bundle were built and signed, but the x86_64 build - only ever started
+  on an emulator, never published - was cut at 50 minutes twice from a
+  cold cache, and Publish took every failure but an Apple one as fatal.
+  The emulator's build and start check are let through with a warning,
+  as the Apple jobs are.
 - ⏳ Phone screenshots: taken by the owner on the phone.
 - ⏳ A way to report offensive AI output from inside the app, which
   Play's AI-generated content policy asks of an app like this, before the
