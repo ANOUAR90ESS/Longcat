@@ -796,10 +796,14 @@ description, and an AAB to upload to Google Play.
   compile jobs. The Android job now also frees disk space as ci.yml's
   does and logs its disk and memory every minute, so a run cut short says
   which ran out; the Windows test build compiles one crate at a time.
+- ✅ The store's app is `com.longcut`, version name 0.1.0 (owner, 6 Dec):
+  `app.longcut.editor` was uploaded first and stays on Play as an app of
+  its own; the new app starts at 0.1.0 on Android alone (set in
+  mobile.yml), while the desktop builds and their update check stay on
+  the workspace's 0.2.8.
+- ⏳ A report button for AI output: waiting for the support address the
+  owner chooses, which users will see.
 - ⏳ Phone screenshots: taken by the owner on the phone.
-- ⏳ A way to report offensive AI output from inside the app, which
-  Play's AI-generated content policy asks of an app like this, before the
-  first public release.
 
 ## Smart edit: the writer cuts the timeline (owner, 29 Nov)
 

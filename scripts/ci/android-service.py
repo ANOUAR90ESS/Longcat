@@ -29,7 +29,9 @@ Android (API 36 since 31 Aug 2026), the manifest also:
     screen ignores `portrait`, and the phone shell has no wide layout;
   - with --version-code, carries that version code: Play takes each
     upload only with a code higher than the last, and cargo-apk gives
-    every build of one version the same one.
+    every build of one version the same one;
+  - with --version-name, carries that version name: what Play shows,
+    which for the store's app need not be the workspace's version.
 
 What comes out is unaligned and unsigned: zipalign and apksigner follow
 (mobile.yml). Fails, rather than writing a second service, on a manifest
@@ -54,7 +56,7 @@ UPRIGHT = (
 )
 
 
-def patch(manifest: str, version_code: int | None = None) -> str:
+def patch(manifest: str, version_code: int | None = None, version_name: str | None = None) -> str:
     """The manifest with the service declared, the APK's code on, the
     back key kept, the activity upright, and the version code given."""
     if "RunService" in manifest:
@@ -74,6 +76,14 @@ def patch(manifest: str, version_code: int | None = None) -> str:
             sys.exit("android-service: the manifest has no versionCode to set")
         manifest = re.sub(
             r'android:versionCode="[^"]*"', f'android:versionCode="{version_code}"', manifest, count=1
+        )
+    if version_name:
+        if not re.fullmatch(r"[0-9A-Za-z.\-]+", version_name):
+            sys.exit(f"android-service: {version_name!r} is not a version name")
+        if not re.search(r'android:versionName="[^"]*"', manifest):
+            sys.exit("android-service: the manifest has no versionName to set")
+        manifest = re.sub(
+            r'android:versionName="[^"]*"', f'android:versionName="{version_name}"', manifest, count=1
         )
     return manifest.replace("</application>", SERVICE + UPRIGHT + "</application>", 1)
 
@@ -116,13 +126,14 @@ def main():
     for flag in ("apk", "manifest", "res", "dex", "aapt", "android-jar", "out"):
         parser.add_argument(f"--{flag}", required=True, type=pathlib.Path)
     parser.add_argument("--tag", default="", help="the release tag the version code is read from")
+    parser.add_argument("--version-name", default="", help="the version name Play shows")
     args = parser.parse_args()
     code = version_code(args.tag)
 
     with tempfile.TemporaryDirectory() as scratch:
         scratch = pathlib.Path(scratch)
         manifest = scratch / "AndroidManifest.xml"
-        manifest.write_text(patch(args.manifest.read_text(encoding="utf-8"), code), encoding="utf-8")
+        manifest.write_text(patch(args.manifest.read_text(encoding="utf-8"), code, args.version_name), encoding="utf-8")
         packaged = scratch / "packaged.apk"
         subprocess.run(
             [
@@ -142,6 +153,8 @@ def main():
     print(f"android-service: the run service declared; {len(names)} entries, {len(libs)} libraries")
     if code is not None:
         print(f"android-service: version code {code}")
+    if args.version_name:
+        print(f"android-service: version name {args.version_name}")
 
 
 if __name__ == "__main__":
