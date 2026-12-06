@@ -39,8 +39,12 @@ android-build = "0.1"
 # `cargo apk build -p concat-android` packages the shared object, the
 # sherpa-onnx runtime libraries and the manifest below into an APK. The
 # runtime libraries come from scripts/sherpa-mobile.sh.
+# The Play Store's id for the app (owner, 6 Dec): it can never change once
+# the app is on Play. Builds before 0.2.8-alpha.62 were app.longcut.editor,
+# which a phone takes as another app. The folders the app keeps its files
+# in are still named by concat-host's IDENTIFIER, inside the app's own.
 [package.metadata.android]
-package = "app.longcut.editor"
+package = "com.longcut.app"
 apk_name = "LongCut"
 build_targets = ["aarch64-linux-android"]
 runtime_libs = "../../vendor/sherpa-onnx/jniLibs"
