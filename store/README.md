@@ -21,8 +21,13 @@ The release workflow makes the bundle from the finished APK
 the upload key: in Play App Signing, choose to let Google create and keep
 the app signing key, and upload the bundle signed with this one.
 
-- Package name: `app.longcut.editor`. It can never change once the app is
-  on Play.
+- Package name: `com.longcut`. It can never change once the app is on
+  Play. Builds before 0.2.8-alpha.62 were `app.longcut.editor`, which is on
+  Play as an app of its own; a phone with one of those installs this as a
+  second app beside it.
+- Version name: what Play shows, `0.1.0` for the first release of
+  `com.longcut`; set in mobile.yml (`ANDROID_VERSION_NAME`), for Android
+  alone - the desktop builds stay 0.2.8, which their update check reads.
 - Version code: rises with each release, read from its tag
   (`v0.2.8-alpha.57` is 100208057); Play takes each upload only with a
   higher one.

@@ -232,8 +232,13 @@ jobs:
       # is packaged again with it, the dex build.rs made goes in as
       # classes.dex, and it is aligned and signed under the run's key again
       # - a release's own key goes on in the step after.
+      # ANDROID_VERSION_NAME is what Google Play shows for the app
+      # com.longcut: its own, from 0.1.0 (owner, 6 Dec), apart from the
+      # workspace's version the desktop builds and their update check go by.
       - name: Add the run service
         working-directory: src
+        env:
+          ANDROID_VERSION_NAME: "0.1.0"
         run: |
           set -euo pipefail
           sdk=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
@@ -246,7 +251,7 @@ jobs:
             --manifest target/release/apk/AndroidManifest.xml \
             --res crates/concat-android/res --dex "$dex" \
             --aapt "$tools/aapt" --android-jar "$jar" --out "$RUNNER_TEMP/unaligned.apk" \
-            --tag "${{ github.ref_name }}"
+            --tag "${{ github.ref_name }}" --version-name "$ANDROID_VERSION_NAME"
           "$tools/zipalign" -p -f 4 "$RUNNER_TEMP/unaligned.apk" "$apk"
           "$tools/apksigner" sign --ks "$CARGO_APK_RELEASE_KEYSTORE" --ks-pass pass:concat \
             --ks-key-alias concat --key-pass pass:concat "$apk" < /dev/null
