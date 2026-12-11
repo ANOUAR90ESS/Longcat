@@ -635,6 +635,9 @@ pub struct Brief {
     /// back to be written again. A few more calls of words; off unless
     /// asked for.
     pub deep: bool,
+    /// Characters from the library this tale is told with: their names and
+    /// looks, held to word for word.
+    pub cast: Vec<Character>,
 }
 
 impl Brief {
@@ -670,6 +673,17 @@ impl Brief {
         }
         if !self.look.brief().is_empty() {
             text += &format!("{}\n", self.look.brief());
+        }
+        if !self.cast.is_empty() {
+            let cast: String = self
+                .cast
+                .iter()
+                .map(|one| format!("- {}: {}\n", one.name.trim(), one.look.trim()))
+                .collect();
+            text += &format!(
+                "The story's characters, already designed - put them in the cast with these \
+                 exact names and looks, and let the story be theirs:\n{cast}"
+            );
         }
         // The person's own shape last: where it and a format disagree, it
         // is theirs that holds.
@@ -846,7 +860,7 @@ pub fn write(
                 None => text(&outline["visual_style"]),
             },
             voice: text(&outline["voice_style"]),
-            cast: cast_of(&outline["cast"]),
+            cast: crate::cast::with_saved(cast_of(&outline["cast"]), &brief.cast),
         },
         chapters: outlined
             .iter()
@@ -2816,6 +2830,54 @@ pub(crate) fn look_at(
             pictures.clone(),
         )
     })
+}
+
+/// How the character in the picture at `photo` looks, in one line a
+/// tale's cast holds - age, build, face, hair, clothes and colours - for
+/// the character called `name` to be drawn the same in every picture.
+pub fn describe_character(
+    photo: &std::path::Path,
+    name: &str,
+    key: &str,
+    model: &str,
+) -> Result<String, String> {
+    if key.trim().is_empty() {
+        return Err(needs_key(model, "describe the character"));
+    }
+    let picture = crate::visual::picture_block(photo)?;
+    let tool = json!({
+        "name": "character",
+        "description": "How the character in the picture looks.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "look": {"type": "string", "description": "One line, in English: apparent age, build, face, hair, clothes and their colours, and whether it is a photo, a cartoon or a drawing."}
+            },
+            "required": ["look"]
+        }
+    });
+    let prompt = format!(
+        "This picture is of {}, a character in a story for video. Describe how they look, so \
+         an illustrator can draw them the same in every picture. Describe only what is seen; \
+         never name a real person.",
+        name.trim()
+    );
+    let got = crate::providers::retry(|| {
+        call_blocks(
+            key,
+            model,
+            "You describe characters for illustrators: exactly, briefly, what is seen.",
+            &[],
+            &tool,
+            &prompt,
+            vec![picture.clone()],
+        )
+    })?;
+    let look = text(&got["look"]);
+    if look.is_empty() {
+        return Err("the writer did not describe the character".to_owned());
+    }
+    Ok(look)
 }
 
 fn call_blocks(

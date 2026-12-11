@@ -48,6 +48,17 @@ export struct ShortResult {
     state: int,
 }
 
+/// A character of the library: kept beyond one tale, their sheet, look
+/// and voice reused by the tales told with them.
+export struct CastRow {
+    name: string,
+    look: string,
+    /// In the tale being written.
+    picked: bool,
+    /// Their sheet: the views they are drawn from.
+    sheet: image,
+}
+
 export struct GenerateSheetData {
     open: bool,
     /// The idea, in the person's words.
@@ -176,6 +187,16 @@ export struct GenerateSheetData {
     openai-quality: int,
     /// A Short's look: 0 none, 1 bold numbers, 2 neon line, 3 line world.
     short-look: int,
+    /// The character library, and what a new character from a picture
+    /// is made of: the bin's pictures, the one chosen, and its name.
+    cast: [CastRow],
+    cast-photos: [string],
+    cast-photo: int,
+    cast-name: string,
+    /// A character is being made from a picture.
+    cast-busy: bool,
+    /// The tale made has sheets to keep in the library.
+    can-save-cast: bool,
     /// The chosen clip maker's key, Kling's secret, the model and its
     /// default.
     clip-key: string,
@@ -1065,6 +1086,121 @@ export component GenerateDialog inherits Modal {
                                 label: I18n.t("generate.translate");
                                 glyph: Glyph.text-mark;
                                 clicked => { root.act(2); }
+                            }
+                        }
+                    }
+
+                    // The character library, for a tale: characters kept
+                    // beyond one tale - their sheet, look and voice - and
+                    // put in this one with a switch. Each name and look on
+                    // a line of its own: a wrapped line beside a picture
+                    // and a switch was given one line's height.
+                    if root.data.format == 5: DialogSection {
+                        title: I18n.t("generate.characters");
+
+                        Text {
+                            text: root.data.cast.length == 0 ? I18n.t("generate.charactersNone")
+                                : I18n.t("generate.charactersHint");
+                            color: Theme.fg-dim;
+                            font-size: Theme.fs-sm;
+                            wrap: word-wrap;
+                        }
+
+                        for row[index] in root.data.cast: VerticalLayout {
+                            spacing: 4px;
+
+                            HorizontalLayout {
+                                spacing: 8px;
+
+                                Image {
+                                    source: row.sheet;
+                                    width: 96px;
+                                    height: 54px;
+                                    image-fit: contain;
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+
+                                    Text {
+                                        text: row.name;
+                                        color: Theme.fg;
+                                        font-size: Theme.fs;
+                                        font-weight: Theme.weight-title;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Switch {
+                                        checked: row.picked;
+                                        toggled(on) => { root.toggled(100 + index, on); }
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Button {
+                                        glyph: Glyph.trash;
+                                        square: true;
+                                        ghost: true;
+                                        clicked => { root.act(1000 + index); }
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: row.look;
+                                color: Theme.fg-dim;
+                                font-size: Theme.fs-sm;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        if root.data.can-save-cast: HorizontalLayout {
+                            alignment: start;
+
+                            Button {
+                                label: I18n.t("generate.saveCharacters");
+                                glyph: Glyph.plus;
+                                clicked => { root.act(17); }
+                            }
+                        }
+
+                        // A character from a picture of the person's own:
+                        // the writer describes who it shows, and the sheet
+                        // is drawn from it.
+                        DialogRow {
+                            label: I18n.t("generate.characterPicture");
+                            Select {
+                                options: root.data.cast-photos;
+                                current: root.data.cast-photo;
+                                placeholder: I18n.t("generate.characterNoPicture");
+                                enabled: root.data.cast-photos.length > 0;
+                                changed(index) => { root.choice-changed(29, index); }
+                            }
+                        }
+
+                        DialogRow {
+                            label: I18n.t("generate.characterName");
+                            Field {
+                                value: root.data.cast-name;
+                                edited(text) => { root.text-edited(34, text); }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+
+                            Button {
+                                label: root.data.cast-busy ? I18n.t("generate.characterMaking")
+                                    : I18n.t("generate.characterMake");
+                                glyph: Glyph.sparkle;
+                                enabled: !root.data.cast-busy && root.data.cast-name != ""
+                                    && root.data.cast-photo >= 0 && root.data.cast-photos.length > 0;
+                                clicked => { root.act(18); }
                             }
                         }
                     }

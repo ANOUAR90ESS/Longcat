@@ -138,6 +138,34 @@ impl Pictures {
         }
     }
 
+    /// A character's sheet drawn from a picture of the person's own -
+    /// a photo, or a drawing - keeping who it shows; `prompt` is the
+    /// sheet's. Errs where the maker takes no picture to draw from.
+    pub fn from_photo(
+        &self,
+        photo: &Path,
+        prompt: &str,
+        dir: &Path,
+        stem: &str,
+    ) -> Result<PathBuf, String> {
+        let told = format!(
+            "Use the person or character in this picture: keep their face, hair, build, \
+             clothes and colours, and its drawing style if it is a drawing. {}",
+            prompt.trim()
+        );
+        match self {
+            Pictures::Replicate { .. } => {
+                Err("Replicate's pictures are not drawn from another".to_owned())
+            }
+            Pictures::OpenAi {
+                key,
+                model,
+                quality,
+            } => openai_edit(key, model, quality, photo, &told, "16:9", dir, stem),
+            Pictures::Gemini { key, model } => gemini_edit(key, model, photo, &told, dir, stem),
+        }
+    }
+
     /// A new picture of the characters in `portrait`, as `prompt` says:
     /// the same faces, hair and clothes, in a scene of its own - so a tale's
     /// heroes are the same from the first picture to the last. `names` are

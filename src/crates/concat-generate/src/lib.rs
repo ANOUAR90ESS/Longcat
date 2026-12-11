@@ -30,6 +30,7 @@
 
 pub mod budget;
 pub mod calendar;
+pub mod cast;
 pub mod chatgpt;
 pub mod checklist;
 pub mod cost;

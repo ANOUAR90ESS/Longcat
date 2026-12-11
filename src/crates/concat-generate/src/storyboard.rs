@@ -540,19 +540,7 @@ impl Storyboard {
     /// back, side or clothes as they turned; a sheet holds all of them
     /// (the owner's MagicLight, 7 Dec).
     pub fn portrait_prompt(&self, one: &Character) -> String {
-        let mut prompt = format!(
-            "{}: {}. A character reference sheet of this one character: the same person \
-             shown four times side by side - full length from the front, full length from \
-             the side, full length from the back, and a close-up of the face - with exactly \
-             the same face, hair, build, clothes and colours in every view, standing in a \
-             neutral pose, a plain light grey background, soft even light, no text, no labels",
-            one.name.trim(),
-            one.look.trim().trim_end_matches('.')
-        );
-        if !self.style.visual.trim().is_empty() {
-            prompt += &format!(". {}", self.style.visual.trim().trim_end_matches('.'));
-        }
-        prompt
+        sheet_prompt(one, &self.style.visual)
     }
 
     /// The video prompt: the picture, how it moves, then the look.
@@ -667,6 +655,25 @@ fn alike(a: &std::collections::HashSet<String>, b: &std::collections::HashSet<St
 /// The name, without extension, a scene's `n`th shot (from 0) is saved as.
 pub fn shot_stem(scene: &str, n: usize) -> String {
     format!("{scene}_{}", n + 1)
+}
+
+/// What a character's sheet is drawn from - how they look, from several
+/// sides, whole and clear on a plain ground - in the look `visual`, or in
+/// a picture's own when it is empty.
+pub fn sheet_prompt(one: &Character, visual: &str) -> String {
+    let mut prompt = format!(
+        "{}: {}. A character reference sheet of this one character: the same person \
+             shown four times side by side - full length from the front, full length from \
+             the side, full length from the back, and a close-up of the face - with exactly \
+             the same face, hair, build, clothes and colours in every view, standing in a \
+             neutral pose, a plain light grey background, soft even light, no text, no labels",
+        one.name.trim(),
+        one.look.trim().trim_end_matches('.')
+    );
+    if !visual.trim().is_empty() {
+        prompt += &format!(". {}", visual.trim().trim_end_matches('.'));
+    }
+    prompt
 }
 
 /// Whether `prompt` names `name` as a word of its own, in any case.

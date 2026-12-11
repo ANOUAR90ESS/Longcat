@@ -381,22 +381,23 @@ impl Job {
     /// job, so a run carried on keeps them. None when the voices cannot
     /// be listed: the narrator reads everything.
     fn cast_voices(&self, board: &Storyboard, key: &str, narrator: &str) -> Vec<(String, String)> {
-        let file = self.dir.join("cast-voices.json");
-        if let Some(kept) = std::fs::read(&file)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Vec<(String, String)>>(&bytes).ok())
-            .filter(|kept| !kept.is_empty())
-        {
-            return kept;
-        }
+        let file = self.voices_file();
+        let kept = self.kept_voices();
+        // A character from the library comes with their voice: only those
+        // without one are given one.
         let cast: Vec<(String, String)> = board
             .style
             .cast
             .iter()
+            .filter(|one| {
+                !kept
+                    .iter()
+                    .any(|(name, _)| name.eq_ignore_ascii_case(one.name.trim()))
+            })
             .map(|one| (one.name.clone(), one.look.clone()))
             .collect();
         if cast.is_empty() {
-            return Vec::new();
+            return kept;
         }
         let voices = match providers::retry(|| providers::elevenlabs_voices(key)) {
             Ok(voices) => voices,
@@ -405,7 +406,7 @@ impl Job {
                 return Vec::new();
             }
         };
-        let picked = providers::pick_voices(&cast, &voices, narrator);
+        let mut picked = providers::pick_voices(&cast, &voices, narrator);
         for (name, voice) in &picked {
             let called = voices
                 .iter()
@@ -413,12 +414,42 @@ impl Job {
                 .map_or("", |one| one.name.as_str());
             log::info!("tale: {name} speaks in {called}");
         }
+        picked.splice(0..0, kept);
         if let Ok(bytes) = serde_json::to_vec_pretty(&picked)
             && let Err(error) = std::fs::write(&file, bytes)
         {
             log::warn!("tale: the voices could not be kept: {error}");
         }
         picked
+    }
+
+    /// Where the voices a tale's characters speak in are kept: name, then
+    /// ElevenLabs voice id.
+    fn voices_file(&self) -> PathBuf {
+        self.dir.join("cast-voices.json")
+    }
+
+    /// The voices a tale's characters speak in so far.
+    pub fn kept_voices(&self) -> Vec<(String, String)> {
+        std::fs::read(self.voices_file())
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Vec<(String, String)>>(&bytes).ok())
+            .unwrap_or_default()
+    }
+
+    /// Adds `voices` to those kept, each over a voice of the same name.
+    pub fn add_voices(&self, voices: &[(String, String)]) -> Result<(), String> {
+        if voices.is_empty() {
+            return Ok(());
+        }
+        let mut kept = self.kept_voices();
+        kept.retain(|(name, _)| !voices.iter().any(|(new, _)| new.eq_ignore_ascii_case(name)));
+        kept.extend(voices.iter().cloned());
+        std::fs::create_dir_all(&self.dir)
+            .map_err(|error| format!("{}: {error}", self.dir.display()))?;
+        let bytes = serde_json::to_vec_pretty(&kept).map_err(|error| error.to_string())?;
+        std::fs::write(self.voices_file(), bytes)
+            .map_err(|error| format!("{}: {error}", self.voices_file().display()))
     }
 
     /// Where a tale's character portraits are kept: drawn once, every shot
@@ -2242,7 +2273,7 @@ fn drawn_from(
 
 /// The file name, without extension, a character's portrait is kept as:
 /// their name in lower case, letters and digits only.
-fn portrait_stem(name: &str) -> String {
+pub fn portrait_stem(name: &str) -> String {
     let stem: String = name
         .trim()
         .to_lowercase()
