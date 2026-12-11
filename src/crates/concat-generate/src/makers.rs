@@ -175,6 +175,7 @@ impl Pictures {
         &self,
         portrait: &Path,
         names: &[String],
+        places: &[String],
         prompt: &str,
         aspect: &str,
         dir: &Path,
@@ -193,7 +194,7 @@ impl Pictures {
                 model,
                 quality,
                 portrait,
-                &character_prompt(names, prompt),
+                &character_prompt(names, places, prompt),
                 aspect,
                 dir,
                 stem,
@@ -202,7 +203,7 @@ impl Pictures {
                 key,
                 model,
                 portrait,
-                &character_prompt(names, prompt),
+                &character_prompt(names, places, prompt),
                 dir,
                 stem,
             ),
@@ -473,23 +474,52 @@ fn openai_image(
 /// What a picture drawn from characters' sheets is told: who each is, to
 /// keep them, and that the sheets' poses and plain background are not the
 /// scene.
-fn character_prompt(names: &[String], prompt: &str) -> String {
-    let who = match names {
-        [] | [_] => format!(
+fn character_prompt(names: &[String], places: &[String], prompt: &str) -> String {
+    let who = match (names, places) {
+        ([] | [_], []) => format!(
             "This picture is the reference sheet of {}: one character seen from several sides.",
             names.first().map_or("the character", String::as_str)
         ),
-        _ => format!(
+        (_, []) => format!(
             "This picture holds the reference sheets of {} characters, one row each, top to \
              bottom: {}. Each row is one character seen from several sides.",
             names.len(),
             names.join(", ")
         ),
+        ([], [place]) => format!("This picture shows {place}, a place in the story, empty."),
+        _ => {
+            let rows: Vec<String> = names
+                .iter()
+                .map(|name| format!("{name} (a character, seen from several sides)"))
+                .chain(
+                    places
+                        .iter()
+                        .map(|place| format!("{place} (a place, empty)")),
+                )
+                .collect();
+            format!(
+                "This picture holds {} references, one row each, top to bottom: {}.",
+                rows.len(),
+                rows.join(", ")
+            )
+        }
+    };
+    let mut keep = String::new();
+    if !names.is_empty() {
+        keep += " Keep each character's face, hair, build, clothes, colours and drawing style \
+                 exactly as in their sheet, and never mix two characters' features.";
+    }
+    if !places.is_empty() {
+        keep += " Keep each place's shape, materials, colours and the things in it as in its \
+                 reference, seen from wherever this picture's camera stands.";
+    }
+    let what = if names.is_empty() {
+        "a new picture"
+    } else {
+        "a new picture of them"
     };
     format!(
-        "{who} Keep each character's face, hair, build, clothes, colours and drawing style \
-         exactly as in their sheet, and never mix two characters' features. Draw a new picture \
-         of them - not the sheet's poses, framing or plain background: {}",
+        "{who}{keep} Draw {what} - not the sheet's poses, framing or plain background: {}",
         prompt.trim()
     )
 }
@@ -1028,14 +1058,22 @@ mod tests {
     /// sheets each character is named by its row.
     #[test]
     fn a_character_is_drawn_again_not_its_portrait() {
-        let told = character_prompt(&["Pip".to_owned()], " Pip runs through the rain ");
+        let told = character_prompt(&["Pip".to_owned()], &[], " Pip runs through the rain ");
         assert!(told.starts_with("This picture is the reference sheet of Pip"));
         assert!(told.contains("face, hair, build, clothes"));
         assert!(told.contains("not the sheet's poses"));
         assert!(told.ends_with(": Pip runs through the rain"));
-        let both = character_prompt(&["Pip".to_owned(), "Mo".to_owned()], "Mo hugs Pip");
+        let both = character_prompt(&["Pip".to_owned(), "Mo".to_owned()], &[], "Mo hugs Pip");
         assert!(both.contains("2 characters, one row each, top to bottom: Pip, Mo"));
         assert!(both.contains("never mix two characters' features"));
+        // A place under the characters is named as one, and kept.
+        let there = character_prompt(&["Pip".to_owned()], &["Old Mill".to_owned()], "Pip waits");
+        assert!(there.contains("2 references, one row each, top to bottom: Pip (a character"));
+        assert!(there.contains("Old Mill (a place, empty)"));
+        assert!(there.contains("Keep each place's shape"));
+        let alone = character_prompt(&[], &["Old Mill".to_owned()], "rain on the mill");
+        assert!(alone.starts_with("This picture shows Old Mill"));
+        assert!(!alone.contains("character's face"));
     }
 
     /// An edit is sent as a form: every field and the picture, between

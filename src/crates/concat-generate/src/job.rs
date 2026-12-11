@@ -467,6 +467,16 @@ impl Job {
         )
     }
 
+    /// Where a tale's recurring places are kept, each drawn once.
+    pub fn places_dir(&self) -> PathBuf {
+        self.characters_dir().join("places")
+    }
+
+    /// The picture of the place called `name`, once drawn.
+    pub fn place_of(&self, name: &str) -> Option<PathBuf> {
+        providers::existing(&self.places_dir(), &portrait_stem(name), &SHOT_EXTENSIONS)
+    }
+
     /// The picture a tale's `shot` is drawn from, when the board draws from
     /// portraits: the sheet of the one character it names, or the sheets
     /// of all of them stacked into one picture - the second character of a
@@ -483,27 +493,50 @@ impl Job {
                 Some((one.name.trim().to_owned(), sheet))
             })
             .collect();
-        match drawn.as_slice() {
-            [] => None,
-            [(name, sheet)] => Some(Reference {
-                path: sheet.clone(),
-                names: vec![name.clone()],
+        // At most one place: a shot is in one place, and the first named
+        // is where it stands.
+        let place: Option<(String, PathBuf)> = board.places_in(shot).into_iter().find_map(|one| {
+            let picture = self.place_of(&one.name)?;
+            Some((one.name.trim().to_owned(), picture))
+        });
+        let names: Vec<String> = drawn.iter().map(|(name, _)| name.clone()).collect();
+        let places: Vec<String> = place.iter().map(|(name, _)| name.clone()).collect();
+        let mut sheets: Vec<PathBuf> = drawn.into_iter().map(|(_, sheet)| sheet).collect();
+        sheets.extend(place.map(|(_, picture)| picture));
+        match sheets.len() {
+            0 => None,
+            1 => Some(Reference {
+                path: sheets.remove(0),
+                names,
+                places,
             }),
             _ => {
-                let names: Vec<String> = drawn.iter().map(|(name, _)| name.clone()).collect();
-                let stems: Vec<String> = names.iter().map(|name| portrait_stem(name)).collect();
+                let stems: Vec<String> = names
+                    .iter()
+                    .map(|name| portrait_stem(name))
+                    .chain(
+                        places
+                            .iter()
+                            .map(|name| format!("place-{}", portrait_stem(name))),
+                    )
+                    .collect();
                 let out = self
                     .characters_dir()
                     .join(format!("cast-{}.png", stems.join("-")));
-                let sheets: Vec<PathBuf> = drawn.into_iter().map(|(_, sheet)| sheet).collect();
                 match stacked(&sheets, &out) {
-                    Ok(()) => Some(Reference { path: out, names }),
+                    Ok(()) => Some(Reference {
+                        path: out,
+                        names,
+                        places,
+                    }),
                     Err(error) => {
                         // The first one alone, as before, rather than none.
                         log::warn!("tale: the cast's sheets could not be put together: {error}");
+                        let first_is_place = names.is_empty();
                         Some(Reference {
                             path: sheets[0].clone(),
-                            names: names[..1].to_vec(),
+                            names: names.into_iter().take(1).collect(),
+                            places: if first_is_place { places } else { Vec::new() },
                         })
                     }
                 }
@@ -549,6 +582,35 @@ impl Job {
                     }
                     log::warn!(
                         "tale: {}'s portrait: {error}; drawn from words",
+                        one.name.trim()
+                    );
+                }
+            }
+        }
+        let dir = self.places_dir();
+        for one in board
+            .style
+            .places
+            .iter()
+            .filter(|one| !one.name.trim().is_empty())
+        {
+            if self.place_of(&one.name).is_some() {
+                continue;
+            }
+            std::fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+            spend.take(prices.still)?;
+            let prompt = board.place_prompt(one);
+            match providers::retry(|| {
+                pictures.make(&prompt, "16:9", &dir, &portrait_stem(&one.name))
+            }) {
+                Ok(_) => log::info!("tale: the place {} drawn", one.name.trim()),
+                Err(error) => {
+                    spend.refund(prices.still);
+                    if error.starts_with(crate::cost::LIMIT_REACHED) {
+                        return Err(error);
+                    }
+                    log::warn!(
+                        "tale: the place {}: {error}; drawn from words",
                         one.name.trim()
                     );
                 }
@@ -2202,6 +2264,8 @@ pub struct Reference {
     pub path: PathBuf,
     /// Who it shows, in its order.
     pub names: Vec<String>,
+    /// The place under them, when the shot names one of the tale's.
+    pub places: Vec<String>,
 }
 
 /// How wide each sheet is in a stack of them: enough for a face to read,
@@ -2261,7 +2325,15 @@ fn drawn_from(
     stem: &str,
 ) -> Result<PathBuf, String> {
     match providers::retry(|| {
-        pictures.from_character(&reference.path, &reference.names, prompt, aspect, dir, stem)
+        pictures.from_character(
+            &reference.path,
+            &reference.names,
+            &reference.places,
+            prompt,
+            aspect,
+            dir,
+            stem,
+        )
     }) {
         Ok(made) => Ok(made),
         Err(error) => {

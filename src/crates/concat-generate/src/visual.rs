@@ -114,20 +114,40 @@ pub fn with_cast(ask: &str, reference: Option<&crate::job::Reference>) -> String
     let Some(reference) = reference else {
         return ask.to_owned();
     };
-    let who = match reference.names.as_slice() {
-        [one] => format!("the reference sheet of {one}, seen from several sides"),
-        names => format!(
-            "the reference sheets of {}, one row each, top to bottom",
-            names.join(", ")
+    let rows: Vec<String> = reference
+        .names
+        .iter()
+        .cloned()
+        .chain(
+            reference
+                .places
+                .iter()
+                .map(|place| format!("{place} (a place)")),
+        )
+        .collect();
+    let who = match (reference.names.as_slice(), rows.as_slice()) {
+        ([one], [_]) => format!("the reference sheet of {one}, seen from several sides"),
+        ([], [place]) => format!("a reference picture of {place}"),
+        _ => format!(
+            "the references of {}, one row each, top to bottom",
+            rows.join(", ")
         ),
     };
+    let mut held = String::new();
+    if !reference.names.is_empty() {
+        held += " Each character who appears in the first picture must be the same character \
+                  as in the reference: the same face, hair, build, clothes and colours. One who \
+                  looks like someone else - another face, another hair colour, other clothes - \
+                  is a visual mismatch, and the picture is not acceptable.";
+    }
+    if !reference.places.is_empty() {
+        held += " A place in the reference that the first picture shows must be recognisably \
+                  the same place - its shape, materials and colours; another place is a visual \
+                  mismatch.";
+    }
     format!(
-        "{}\nThe second attached picture is {who}. Each of them who appears in the first \
-         picture must be the same character as in the reference: the same face, hair, build, \
-         clothes and colours. One who looks like someone else - another face, another hair \
-         colour, other clothes - is a visual mismatch, and the picture is not acceptable; \
-         say in the improvement instructions what to keep from the reference. Judge only the \
-         first picture.",
+        "{}\nThe second attached picture is {who}.{held} Say in the improvement instructions \
+         what to keep from the reference. Judge only the first picture.",
         ask.trim_end()
     )
 }
@@ -675,18 +695,28 @@ mod tests {
         let reference = crate::job::Reference {
             path: PathBuf::from("/characters/cast-pip-mo.png"),
             names: vec!["Pip".into(), "Mo".into()],
+            places: Vec::new(),
         };
         let asked = with_cast("Judge it.", Some(&reference));
         assert!(asked.starts_with("Judge it.\nThe second attached picture is"));
-        assert!(asked.contains("Pip, Mo, one row each"));
+        assert!(asked.contains("the references of Pip, Mo, one row each"));
         assert!(asked.contains("same face, hair, build"));
         assert!(asked.ends_with("Judge only the first picture."));
         assert_eq!(with_cast("Judge it.", None), "Judge it.");
         let one = crate::job::Reference {
             path: PathBuf::from("/characters/pip.png"),
             names: vec!["Pip".into()],
+            places: Vec::new(),
         };
         assert!(with_cast("x", Some(&one)).contains("the reference sheet of Pip"));
+        let there = crate::job::Reference {
+            path: PathBuf::from("/characters/cast-pip-place-mill.png"),
+            names: vec!["Pip".into()],
+            places: vec!["Mill".into()],
+        };
+        let asked = with_cast("x", Some(&there));
+        assert!(asked.contains("Pip, Mill (a place), one row each"));
+        assert!(asked.contains("recognisably the same place"));
     }
 
     /// The seeing model's answer, held to the threshold: a low score never

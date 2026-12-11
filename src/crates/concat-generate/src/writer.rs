@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 
 use crate::budget::{self, ChapterPlan, Pacing, ScenePlan};
 use crate::storyboard::{
-    Chapter, Character, Graphic, GraphicKind, Reading, Scene, ShotKind, Storyboard, Style,
+    Chapter, Character, Graphic, GraphicKind, Place, Reading, Scene, ShotKind, Storyboard, Style,
     shot_stem, without_marks,
 };
 
@@ -351,7 +351,9 @@ impl VideoFormat {
                  trouble that stands in the way; two or three tries that fail and cost \
                  something; a turn where the hero learns or chooses something; the climax; \
                  and an ending that answers the opening. In a short video those are beats of \
-                 a scene or two each; in a long one, chapters.\n\
+                 a scene or two each; in a long one, chapters - each an episode with a \
+                 small goal of its own, met or lost, on the way to the big one, ending on \
+                 a question the next chapter answers.\n\
                  - Told by a narrator, in the past tense, with the characters' own words in \
                  quotation marks where they speak - a line or two at a time, each named \
                  ('\"Wait!\" said Pip.') - in quotation marks in Spanish too, never dashes - so each line \
@@ -367,7 +369,8 @@ impl VideoFormat {
                  never posing, never a title card: what they do, where, the light and the \
                  feeling, framed as a film would (a wide shot to open a place, close on a \
                  face for a feeling). The same places look the same each time they come \
-                 back. Clips for the moments that move: a chase, a fall, a door opening.\n\
+                 back: the ones it returns to, up to four, are named in the outline's \
+                 places and by that name in every shot set there. Clips for the moments that move: a chase, a fall, a door opening.\n\
                  - No statistics, no sources, no animated cards of figures: it is a story. \
                  Stickers only for a sound word a child would love (BOOM!, Splash!) or none. \
                  The last scene ends the tale; then, in a short separate line, a question to \
@@ -861,6 +864,11 @@ pub fn write(
             },
             voice: text(&outline["voice_style"]),
             cast: crate::cast::with_saved(cast_of(&outline["cast"]), &brief.cast),
+            places: if brief.format == VideoFormat::Tale {
+                places_of(&outline["places"])
+            } else {
+                Vec::new()
+            },
         },
         chapters: outlined
             .iter()
@@ -885,6 +893,11 @@ pub fn write(
         .collect();
 
     let mut ending = "This is the first chapter: open with the hook.".to_owned();
+    // A story's notebook, handed from chapter to chapter: in a tale of
+    // half an hour a chapter told only how the one before it ended forgot
+    // what the first had set up - a coat changed colour, a lost key was
+    // found twice (the owner's MagicLight, 11 Dec).
+    let mut notebook = String::new();
     let of = board.chapters.len();
     for (i, (plan, points)) in shape.chapters.iter().zip(&points).enumerate() {
         progress(Writing::Chapter {
@@ -892,7 +905,10 @@ pub fn write(
             of,
             title: board.chapters[i].title.trim().to_owned(),
         });
-        let prompt = chapter_prompt(&board, &brief_text, brief, i, plan, points, &ending);
+        let mut prompt = chapter_prompt(&board, &brief_text, brief, i, plan, points, &ending);
+        if brief.format == VideoFormat::Tale {
+            prompt += &notebook_note(&notebook);
+        }
         let mut got = ask(&scenes_tool(), prompt.clone())?;
         let mut scenes = scenes_of(&got)?;
         if let Some(problem) = misfit(&scenes, plan) {
@@ -910,6 +926,10 @@ pub fn write(
         board.chapters[i].scenes = conform(scenes, plan, brief.cards_only);
         board.tidy()?;
         ending = text(&got["ending"]);
+        let written = text(&got["notebook"]);
+        if !written.is_empty() {
+            notebook = written;
+        }
 
         // An editor's pass over the chapter's words: what a first draft
         // leaves - a soft opening, a phrase every script uses, a line that
@@ -2356,6 +2376,22 @@ fn suggest_prompt(
 /// The prompt for chapter `i`: the brief, the outline, the shape scene by
 /// scene, and the pictures to keep clear of.
 #[allow(clippy::too_many_arguments)]
+/// What a tale's chapter is told of the story so far, and asked to keep.
+fn notebook_note(notebook: &str) -> String {
+    let notebook = notebook.trim();
+    if notebook.is_empty() {
+        "\n\nThis story keeps a notebook: with your scenes, write it as it stands after this \
+         chapter (the \"notebook\" field) for the chapters after it."
+            .to_owned()
+    } else {
+        format!(
+            "\n\nThe story's notebook so far - hold to it: nothing in it happens again, nobody \
+             wears or carries other than it says unless this chapter changes it:\n{notebook}\n\
+             With your scenes, give the notebook back as it stands after this chapter."
+        )
+    }
+}
+
 fn chapter_prompt(
     board: &Storyboard,
     brief_text: &str,
@@ -2395,6 +2431,18 @@ fn chapter_prompt(
             "The recurring characters - where one is in a picture, name them in its prompt by \
              this name and they are drawn the same every time; show them doing what the \
              narration says, and bring them back often, so the viewer follows someone:\n{cast}"
+        );
+    }
+    if !board.style.places.is_empty() {
+        let places: String = board
+            .style
+            .places
+            .iter()
+            .map(|one| format!("- {}: {}\n", one.name, one.look))
+            .collect();
+        prompt += &format!(
+            "The places the story comes back to - a shot set in one names it in its prompt by \
+             this name, and it is drawn the same every time:\n{places}"
         );
     }
     if !points.is_empty() {
@@ -3129,6 +3177,23 @@ fn cast_of(value: &Value) -> Vec<Character> {
         .unwrap_or_default()
 }
 
+fn places_of(value: &Value) -> Vec<Place> {
+    value
+        .as_array()
+        .map(|places| {
+            places
+                .iter()
+                .map(|one| Place {
+                    name: text(&one["name"]),
+                    look: text(&one["look"]),
+                })
+                .filter(|one| !one.name.is_empty() && !one.look.is_empty())
+                .take(4)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn outline_tool() -> Value {
     json!({
         "name": "outline",
@@ -3154,6 +3219,18 @@ fn outline_tool() -> Value {
                         "properties": {
                             "name": {"type": "string", "description": "A short name in English, one word, used in shot prompts to bring them in: \"Omar\", \"Grandma\"."},
                             "look": {"type": "string", "description": "In English, what they look like, fixed: age, build, face, hair, clothes and their colours, one thing they carry or wear that marks them."}
+                        },
+                        "required": ["name", "look"]
+                    }
+                },
+                "places": {
+                    "type": "array",
+                    "description": "Only in a story: the places it comes back to - the hero's home, the forest, the castle hall - each drawn once and the same in every picture that names it. Up to four; none for a story that never returns to a place.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {"type": "string", "description": "A short name in English, a word or two, used in shot prompts to set a shot there: \"Old Mill\", \"Kitchen\"."},
+                            "look": {"type": "string", "description": "In English, what it looks like, fixed: its size and shape, materials, colours, and the things in it that mark it."}
                         },
                         "required": ["name", "look"]
                     }
@@ -3339,7 +3416,8 @@ fn scenes_tool() -> Value {
             "type": "object",
             "properties": {
                 "scenes": {"type": "array", "items": scene_schema()},
-                "ending": {"type": "string", "description": "One sentence: where this chapter leaves the viewer."}
+                "ending": {"type": "string", "description": "One sentence: where this chapter leaves the viewer."},
+                "notebook": {"type": "string", "description": "Only in a story: the story's notebook as it stands after this chapter, for the writers of the chapters after it - in under 150 words, what has happened so far, where each character is, what they now wear or carry and what they know, and the threads still open. Start from the notebook you were given and change only what this chapter changed."}
             },
             "required": ["scenes", "ending"]
         }
@@ -3553,6 +3631,25 @@ fn revise_tool() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A tale's chapter is handed the notebook the one before it wrote,
+    /// and the first is asked to start one; places come from the outline,
+    /// at most four, each with a look.
+    #[test]
+    fn a_tale_keeps_its_notebook_and_places() {
+        assert!(notebook_note("").contains("write it as it stands after this chapter"));
+        let held = notebook_note(" Pip lost the red key. ");
+        assert!(held.contains("hold to it"));
+        assert!(held.contains("Pip lost the red key.\nWith your scenes"));
+        let places = places_of(&json!([
+            {"name": "Old Mill", "look": "a stone mill"},
+            {"name": "Nowhere", "look": ""},
+            {"name": "A", "look": "a"}, {"name": "B", "look": "b"},
+            {"name": "C", "look": "c"}, {"name": "D", "look": "d"}
+        ]));
+        let names: Vec<&str> = places.iter().map(|one| one.name.as_str()).collect();
+        assert_eq!(names, ["Old Mill", "A", "B", "C"]);
+    }
 
     /// The research's claims are held to a known standing and a source it
     /// lists, and told to the writer with their standing; with none, the
