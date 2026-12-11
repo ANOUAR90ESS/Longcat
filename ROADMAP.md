@@ -842,6 +842,38 @@ editor lays down; it reads the cut as words, since it cannot watch it.
   of their own now, and Results, the video and the Shorts' titles are
   drawn in the sheet's text colour (they were black on the dark sheet).
 
+## Long tales with the same characters (owner, 7 Dec, from MagicLight)
+
+The owner pointed at MagicLight: long stories whose characters stay the
+same from start to end. One pull request and one release for the four
+stages.
+
+- A. **Character sheets** - done. A character's portrait is a reference
+  sheet now: the same person four times side by side (front, side, back
+  and a close-up of the face), drawn wide (`storyboard::sheet_prompt`).
+  A shot that names several characters is drawn from all their sheets
+  stacked into one picture, one row each (`Job::reference_for`,
+  `characters/cast-<names>.png`), not from the first one alone.
+- B. **The check holds them to it** - done. The picture check sends the
+  sheets with the picture and fails one whose character has another
+  face, hair or clothes (`visual::with_cast`); the mend that follows is
+  drawn from the sheets again.
+- C. **A character library** - done. A tale's characters (look, voice,
+  sheet) can be saved to a library in the app's data folder
+  (`cast::save_tale`); switched on in the tale's new Characters section,
+  they join the next tale with the same look and voice and their sheet is
+  copied in, not drawn again (`cast::seed`, `cast::with_saved`). A
+  character can also be made from an imported picture: the writer
+  describes the look and OpenAI or Gemini draws the sheet from the
+  picture (`cast::from_picture`).
+- D. **Long tales** - done. A tale's outline names up to four places it
+  comes back to; each is drawn once (`characters/places/`) and a shot
+  set there is drawn from it under the characters' sheets. A tale's
+  chapters pass on a notebook (what has happened, where everyone is,
+  what they wear and carry, what is still open), so a half-hour tale
+  does not forget its first chapter. A long tale's chapters are
+  episodes, each with a small goal on the way to the big one.
+
 ## "A tale": made-up stories (owner, 27 Nov)
 
 For a friend who makes stories, cartoon or real-looking, for children

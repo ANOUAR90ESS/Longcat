@@ -360,6 +360,8 @@ pub struct GeneratePrefs {
     /// A Short's look: a row of `writer::ShortLook::ALL` - none, bold
     /// numbers, neon line, line world; none unless chosen.
     pub short_look: Option<usize>,
+    /// The library's characters a tale is told with, by name.
+    pub cast_picked: Vec<String>,
     /// Who makes the clips: 0 Replicate, 1 Kling, 2 Seedance.
     pub clip_maker: usize,
     /// OpenAI, when it makes the pictures: the key, and the model, empty

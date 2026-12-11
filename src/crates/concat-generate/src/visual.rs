@@ -108,11 +108,57 @@ pub fn seen_mark(file: &Path, ask: &str) -> String {
     format!("{}-{written}-{:x}", meta.len(), hasher.finish())
 }
 
-/// The picture in `file`, shot `stem`, looked at with the ask `ask`.
+/// The ask, told of the characters' sheets that come with the picture:
+/// whoever of them is in it must be the same person as in their sheet.
+pub fn with_cast(ask: &str, reference: Option<&crate::job::Reference>) -> String {
+    let Some(reference) = reference else {
+        return ask.to_owned();
+    };
+    let rows: Vec<String> = reference
+        .names
+        .iter()
+        .cloned()
+        .chain(
+            reference
+                .places
+                .iter()
+                .map(|place| format!("{place} (a place)")),
+        )
+        .collect();
+    let who = match (reference.names.as_slice(), rows.as_slice()) {
+        ([one], [_]) => format!("the reference sheet of {one}, seen from several sides"),
+        ([], [place]) => format!("a reference picture of {place}"),
+        _ => format!(
+            "the references of {}, one row each, top to bottom",
+            rows.join(", ")
+        ),
+    };
+    let mut held = String::new();
+    if !reference.names.is_empty() {
+        held += " Each character who appears in the first picture must be the same character \
+                  as in the reference: the same face, hair, build, clothes and colours. One who \
+                  looks like someone else - another face, another hair colour, other clothes - \
+                  is a visual mismatch, and the picture is not acceptable.";
+    }
+    if !reference.places.is_empty() {
+        held += " A place in the reference that the first picture shows must be recognisably \
+                  the same place - its shape, materials and colours; another place is a visual \
+                  mismatch.";
+    }
+    format!(
+        "{}\nThe second attached picture is {who}.{held} Say in the improvement instructions \
+         what to keep from the reference. Judge only the first picture.",
+        ask.trim_end()
+    )
+}
+
+/// The picture in `file`, shot `stem`, looked at with the ask `ask`, and
+/// beside its characters' sheets when it has any.
 pub fn look_file(
     stem: &str,
     file: &Path,
     ask: &str,
+    reference: Option<&crate::job::Reference>,
     key: &str,
     model: &str,
     threshold: u8,
@@ -121,12 +167,23 @@ pub fn look_file(
         Ok(block) => block,
         Err(why) => return Check::unchecked(stem, file, &why),
     };
-    let mut check = match crate::writer::look_at(key, model, &check_tool(), ask, block) {
+    let mut blocks = vec![block];
+    let mut ask = ask.to_owned();
+    if let Some(reference) = reference {
+        match picture_block(&reference.path) {
+            Ok(sheet) => {
+                blocks.push(sheet);
+                ask = with_cast(&ask, Some(reference));
+            }
+            Err(why) => log::warn!("{stem}: looked at without its characters' sheets: {why}"),
+        }
+    }
+    let mut check = match crate::writer::look_at(key, model, &check_tool(), &ask, blocks) {
         Ok(got) => Check::from_value(stem, file, &got, threshold),
         Err(error) => Check::unchecked(stem, file, &format!("could not be looked at: {error}")),
     };
     if check.checked {
-        check.seen = seen_mark(file, ask);
+        check.seen = seen_mark(file, &ask);
     }
     check
 }
@@ -413,9 +470,13 @@ pub fn check_and_mend(
             let scene = &board.chapters[c].scenes[s];
             let stem = shot_stem(&scene.id, index);
             let file = picture_of(job, scene, index)?;
+            let shot = &scene.shots[index];
             let mark = seen_mark(
                 &file,
-                &check_prompt(scene, &scene.shots[index], &board.style.visual),
+                &with_cast(
+                    &check_prompt(scene, shot, &board.style.visual),
+                    job.reference_for(board, shot).as_ref(),
+                ),
             );
             before
                 .iter()
@@ -615,6 +676,7 @@ fn look(
         &stem,
         &file,
         &check_prompt(scene, shot, &board.style.visual),
+        job.reference_for(board, shot).as_ref(),
         key,
         model,
         threshold,
@@ -624,6 +686,38 @@ fn look(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A picture with its characters' sheets is asked about them by name,
+    /// and the same character is required; one without sheets is asked as
+    /// before.
+    #[test]
+    fn a_picture_with_sheets_is_held_to_its_characters() {
+        let reference = crate::job::Reference {
+            path: PathBuf::from("/characters/cast-pip-mo.png"),
+            names: vec!["Pip".into(), "Mo".into()],
+            places: Vec::new(),
+        };
+        let asked = with_cast("Judge it.", Some(&reference));
+        assert!(asked.starts_with("Judge it.\nThe second attached picture is"));
+        assert!(asked.contains("the references of Pip, Mo, one row each"));
+        assert!(asked.contains("same face, hair, build"));
+        assert!(asked.ends_with("Judge only the first picture."));
+        assert_eq!(with_cast("Judge it.", None), "Judge it.");
+        let one = crate::job::Reference {
+            path: PathBuf::from("/characters/pip.png"),
+            names: vec!["Pip".into()],
+            places: Vec::new(),
+        };
+        assert!(with_cast("x", Some(&one)).contains("the reference sheet of Pip"));
+        let there = crate::job::Reference {
+            path: PathBuf::from("/characters/cast-pip-place-mill.png"),
+            names: vec!["Pip".into()],
+            places: vec!["Mill".into()],
+        };
+        let asked = with_cast("x", Some(&there));
+        assert!(asked.contains("Pip, Mill (a place), one row each"));
+        assert!(asked.contains("recognisably the same place"));
+    }
 
     /// The seeing model's answer, held to the threshold: a low score never
     /// passes, whatever it says; lists keep their words, blanks dropped.

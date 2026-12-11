@@ -94,6 +94,21 @@ pub struct Style {
     /// The recurring characters, each drawn the same wherever a shot's
     /// prompt names them.
     pub cast: Vec<Character>,
+    /// The places a tale comes back to, each drawn once and every shot
+    /// that names one drawn from it, so the hero's house is the same
+    /// house in the first chapter and the last.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<Place>,
+}
+
+/// A recurring place: the name shot prompts call it by, and how it looks.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Place {
+    /// A word or two, in English.
+    pub name: String,
+    /// Its size, shape, materials, colours, light and the things in it.
+    pub look: String,
 }
 
 /// A recurring character: the name shot prompts call them by, and how they
@@ -523,19 +538,50 @@ impl Storyboard {
             .find(|one| names(&shot.prompt, &one.name))
     }
 
-    /// What a character's portrait is drawn from: how they look, whole and
-    /// clear on a plain ground, in the film's style.
-    pub fn portrait_prompt(&self, one: &Character) -> String {
+    /// Every recurring character `shot` names, in the cast's order: the
+    /// ones whose sheets its picture is drawn from.
+    pub fn cast_in(&self, shot: &Shot) -> Vec<&Character> {
+        self.style
+            .cast
+            .iter()
+            .filter(|one| !one.name.trim().is_empty())
+            .filter(|one| names(&shot.prompt, &one.name))
+            .collect()
+    }
+
+    /// The recurring places `shot` names, in the board's order.
+    pub fn places_in(&self, shot: &Shot) -> Vec<&Place> {
+        self.style
+            .places
+            .iter()
+            .filter(|one| !one.name.trim().is_empty())
+            .filter(|one| names_phrase(&shot.prompt, &one.name))
+            .collect()
+    }
+
+    /// What a place's picture is drawn from: the whole place, empty, in
+    /// the film's style.
+    pub fn place_prompt(&self, place: &Place) -> String {
         let mut prompt = format!(
-            "{}: {}. A full-length character portrait: standing, facing the camera, the \
-             whole figure in frame, a plain light grey background, soft even light, no text",
-            one.name.trim(),
-            one.look.trim().trim_end_matches('.')
+            "{}: {}. A wide establishing view of this one place, empty of people and \
+             animals, the whole of it seen clearly in even daylight, no text, no labels",
+            place.name.trim(),
+            place.look.trim().trim_end_matches('.')
         );
-        if !self.style.visual.trim().is_empty() {
-            prompt += &format!(". {}", self.style.visual.trim().trim_end_matches('.'));
+        let visual = self.style.visual.trim();
+        if !visual.is_empty() {
+            prompt += &format!(". {}", visual.trim_end_matches('.'));
         }
         prompt
+    }
+
+    /// What a character's sheet is drawn from: how they look, from several
+    /// sides, whole and clear on a plain ground, in the film's style. One
+    /// face seen from the front kept a character's face but not their
+    /// back, side or clothes as they turned; a sheet holds all of them
+    /// (the owner's MagicLight, 7 Dec).
+    pub fn portrait_prompt(&self, one: &Character) -> String {
+        sheet_prompt(one, &self.style.visual)
     }
 
     /// The video prompt: the picture, how it moves, then the look.
@@ -652,6 +698,25 @@ pub fn shot_stem(scene: &str, n: usize) -> String {
     format!("{scene}_{}", n + 1)
 }
 
+/// What a character's sheet is drawn from - how they look, from several
+/// sides, whole and clear on a plain ground - in the look `visual`, or in
+/// a picture's own when it is empty.
+pub fn sheet_prompt(one: &Character, visual: &str) -> String {
+    let mut prompt = format!(
+        "{}: {}. A character reference sheet of this one character: the same person \
+             shown four times side by side - full length from the front, full length from \
+             the side, full length from the back, and a close-up of the face - with exactly \
+             the same face, hair, build, clothes and colours in every view, standing in a \
+             neutral pose, a plain light grey background, soft even light, no text, no labels",
+        one.name.trim(),
+        one.look.trim().trim_end_matches('.')
+    );
+    if !visual.trim().is_empty() {
+        prompt += &format!(". {}", visual.trim().trim_end_matches('.'));
+    }
+    prompt
+}
+
 /// Whether `prompt` names `name` as a word of its own, in any case.
 fn names(prompt: &str, name: &str) -> bool {
     let name = name.trim().to_lowercase();
@@ -660,6 +725,19 @@ fn names(prompt: &str, name: &str) -> bool {
             .to_lowercase()
             .split(|c: char| !c.is_alphanumeric())
             .any(|word| word == name)
+}
+
+/// Whether `prompt` names `name`, a word or a few, as words of their own.
+fn names_phrase(prompt: &str, name: &str) -> bool {
+    let words = |text: &str| -> Vec<String> {
+        text.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    let wanted = words(name);
+    !wanted.is_empty() && words(prompt).windows(wanted.len()).any(|run| run == wanted)
 }
 
 #[cfg(test)]
@@ -688,6 +766,42 @@ mod tests {
     /// naming none has no portrait; a portrait is the character whole, on a
     /// plain ground, in the film's style.
     #[test]
+    fn a_shot_finds_the_places_it_names() {
+        let mut board = Storyboard::default();
+        board.style.places = vec![
+            Place {
+                name: "Old Mill".into(),
+                look: "a stone mill by a river".into(),
+            },
+            Place {
+                name: "Market".into(),
+                look: "a crowded square".into(),
+            },
+        ];
+        let shot = Shot {
+            prompt: "Pip runs past the old mill at dusk".into(),
+            ..Shot::default()
+        };
+        let found: Vec<&str> = board
+            .places_in(&shot)
+            .iter()
+            .map(|one| one.name.as_str())
+            .collect();
+        assert_eq!(found, ["Old Mill"]);
+        assert!(
+            board
+                .place_prompt(&board.style.places[0])
+                .contains("empty of people")
+        );
+        // A board with no places writes as it did.
+        assert!(
+            !serde_json::to_string(&Storyboard::default())
+                .unwrap()
+                .contains("places")
+        );
+    }
+
+    #[test]
     fn a_tale_draws_its_characters_from_their_portraits() {
         let mut board = board();
         board.portraits = true;
@@ -713,6 +827,14 @@ mod tests {
         let portrait = board.portrait_prompt(&board.style.cast[0]);
         assert!(portrait.starts_with("Pip: a small round robot, blue paint, one antenna. "));
         assert!(portrait.contains("plain light grey background"));
+        assert!(portrait.contains("reference sheet"));
+        shot.prompt = "Mo watches Pip from a rainy windowsill".into();
+        let named: Vec<&str> = board
+            .cast_in(&shot)
+            .iter()
+            .map(|one| one.name.as_str())
+            .collect();
+        assert_eq!(named, ["Pip", "Mo"], "every one named, in the cast's order");
         assert!(portrait.ends_with("3D cartoon"));
         assert!(
             serde_json::to_string(&board)

@@ -138,13 +138,44 @@ impl Pictures {
         }
     }
 
-    /// A new picture of the character in `portrait`, as `prompt` says:
-    /// the same face, hair and clothes, in a scene of its own - so a tale's
-    /// hero is the same from the first picture to the last. Errs where the
+    /// A character's sheet drawn from a picture of the person's own -
+    /// a photo, or a drawing - keeping who it shows; `prompt` is the
+    /// sheet's. Errs where the maker takes no picture to draw from.
+    pub fn from_photo(
+        &self,
+        photo: &Path,
+        prompt: &str,
+        dir: &Path,
+        stem: &str,
+    ) -> Result<PathBuf, String> {
+        let told = format!(
+            "Use the person or character in this picture: keep their face, hair, build, \
+             clothes and colours, and its drawing style if it is a drawing. {}",
+            prompt.trim()
+        );
+        match self {
+            Pictures::Replicate { .. } => {
+                Err("Replicate's pictures are not drawn from another".to_owned())
+            }
+            Pictures::OpenAi {
+                key,
+                model,
+                quality,
+            } => openai_edit(key, model, quality, photo, &told, "16:9", dir, stem),
+            Pictures::Gemini { key, model } => gemini_edit(key, model, photo, &told, dir, stem),
+        }
+    }
+
+    /// A new picture of the characters in `portrait`, as `prompt` says:
+    /// the same faces, hair and clothes, in a scene of its own - so a tale's
+    /// heroes are the same from the first picture to the last. `names` are
+    /// the characters the reference shows, top to bottom. Errs where the
     /// maker takes no picture to draw from (Replicate).
     pub fn from_character(
         &self,
         portrait: &Path,
+        names: &[String],
+        places: &[String],
         prompt: &str,
         aspect: &str,
         dir: &Path,
@@ -163,14 +194,19 @@ impl Pictures {
                 model,
                 quality,
                 portrait,
-                &character_prompt(prompt),
+                &character_prompt(names, places, prompt),
                 aspect,
                 dir,
                 stem,
             ),
-            Pictures::Gemini { key, model } => {
-                gemini_edit(key, model, portrait, &character_prompt(prompt), dir, stem)
-            }
+            Pictures::Gemini { key, model } => gemini_edit(
+                key,
+                model,
+                portrait,
+                &character_prompt(names, places, prompt),
+                dir,
+                stem,
+            ),
         }
     }
 }
@@ -435,13 +471,55 @@ fn openai_image(
 
 /// What an edit is told besides its prompt: the picture is the same
 /// object, kept, and only the change asked for is made.
-/// What a picture drawn from a character's portrait is told: who to keep,
-/// and that the portrait's pose and plain background are not the scene.
-fn character_prompt(prompt: &str) -> String {
+/// What a picture drawn from characters' sheets is told: who each is, to
+/// keep them, and that the sheets' poses and plain background are not the
+/// scene.
+fn character_prompt(names: &[String], places: &[String], prompt: &str) -> String {
+    let who = match (names, places) {
+        ([] | [_], []) => format!(
+            "This picture is the reference sheet of {}: one character seen from several sides.",
+            names.first().map_or("the character", String::as_str)
+        ),
+        (_, []) => format!(
+            "This picture holds the reference sheets of {} characters, one row each, top to \
+             bottom: {}. Each row is one character seen from several sides.",
+            names.len(),
+            names.join(", ")
+        ),
+        ([], [place]) => format!("This picture shows {place}, a place in the story, empty."),
+        _ => {
+            let rows: Vec<String> = names
+                .iter()
+                .map(|name| format!("{name} (a character, seen from several sides)"))
+                .chain(
+                    places
+                        .iter()
+                        .map(|place| format!("{place} (a place, empty)")),
+                )
+                .collect();
+            format!(
+                "This picture holds {} references, one row each, top to bottom: {}.",
+                rows.len(),
+                rows.join(", ")
+            )
+        }
+    };
+    let mut keep = String::new();
+    if !names.is_empty() {
+        keep += " Keep each character's face, hair, build, clothes, colours and drawing style \
+                 exactly as in their sheet, and never mix two characters' features.";
+    }
+    if !places.is_empty() {
+        keep += " Keep each place's shape, materials, colours and the things in it as in its \
+                 reference, seen from wherever this picture's camera stands.";
+    }
+    let what = if names.is_empty() {
+        "a new picture"
+    } else {
+        "a new picture of them"
+    };
     format!(
-        "Use the character in this picture: keep the same face, hair, build, clothes, colours \
-         and drawing style exactly. Draw a new picture of them - not this picture's pose, \
-         framing or plain background: {}",
+        "{who}{keep} Draw {what} - not the sheet's poses, framing or plain background: {}",
         prompt.trim()
     )
 }
@@ -975,14 +1053,27 @@ mod tests {
         assert_eq!(openai_quality("ultra"), "medium");
     }
 
-    /// A picture drawn from a portrait keeps the character, not the
-    /// portrait's pose or ground, and ends on the scene asked for.
+    /// A picture drawn from a sheet keeps the character, not the sheet's
+    /// poses or ground, and ends on the scene asked for; with several
+    /// sheets each character is named by its row.
     #[test]
     fn a_character_is_drawn_again_not_its_portrait() {
-        let told = character_prompt(" Pip runs through the rain ");
-        assert!(told.contains("same face, hair, build, clothes"));
-        assert!(told.contains("not this picture's pose"));
+        let told = character_prompt(&["Pip".to_owned()], &[], " Pip runs through the rain ");
+        assert!(told.starts_with("This picture is the reference sheet of Pip"));
+        assert!(told.contains("face, hair, build, clothes"));
+        assert!(told.contains("not the sheet's poses"));
         assert!(told.ends_with(": Pip runs through the rain"));
+        let both = character_prompt(&["Pip".to_owned(), "Mo".to_owned()], &[], "Mo hugs Pip");
+        assert!(both.contains("2 characters, one row each, top to bottom: Pip, Mo"));
+        assert!(both.contains("never mix two characters' features"));
+        // A place under the characters is named as one, and kept.
+        let there = character_prompt(&["Pip".to_owned()], &["Old Mill".to_owned()], "Pip waits");
+        assert!(there.contains("2 references, one row each, top to bottom: Pip (a character"));
+        assert!(there.contains("Old Mill (a place, empty)"));
+        assert!(there.contains("Keep each place's shape"));
+        let alone = character_prompt(&[], &["Old Mill".to_owned()], "rain on the mill");
+        assert!(alone.starts_with("This picture shows Old Mill"));
+        assert!(!alone.contains("character's face"));
     }
 
     /// An edit is sent as a form: every field and the picture, between

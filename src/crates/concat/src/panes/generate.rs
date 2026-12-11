@@ -210,6 +210,8 @@ pub enum GenerateMsg {
     /// What goes up with it, kept; the thumbnail's picture, probed, or why
     /// there is none; or why nothing was written.
     Published(Box<Result<Published, String>>),
+    /// A character made from a picture, kept in the library; or why not.
+    CastMade(Box<Result<concat_generate::cast::Saved, String>>),
 }
 
 /// The Long video sheet's state.
@@ -230,6 +232,14 @@ pub struct GeneratePane {
     /// Which step a run is on: 0 the script, 1 the narration, 2 the shots,
     /// 3 the cut.
     phase: i32,
+    /// The character library as last read, each with its sheet's picture.
+    cast: Vec<(concat_generate::cast::Saved, slint::Image)>,
+    /// Row of the bin's pictures a new character is made from.
+    cast_photo: usize,
+    /// The new character's name.
+    cast_name: String,
+    /// A character is being made from a picture.
+    cast_busy: bool,
     /// The run reads its scenes aloud.
     voiced: bool,
     /// The shots that failed have been made again once this run: a second
@@ -345,6 +355,10 @@ pub struct GeneratePane {
 impl Default for GeneratePane {
     fn default() -> Self {
         GeneratePane {
+            cast: Vec::new(),
+            cast_photo: 0,
+            cast_name: String::new(),
+            cast_busy: false,
             open: false,
             topic: String::new(),
             notes: String::new(),
@@ -434,6 +448,7 @@ impl GeneratePane {
             GenerateMsg::Open => {
                 self.open = true;
                 self.message.clear();
+                self.read_cast(studio);
                 if let Some(minutes) = studio.prefs.generate.minutes {
                     self.minutes = minutes.min(MINUTES.len() - 1);
                 }
@@ -538,6 +553,7 @@ impl GeneratePane {
                         self.niche_interests = text;
                         return;
                     }
+                    34 => self.cast_name = text,
                     32 => prefs.youtube_client_id = text,
                     33 => prefs.youtube_client_secret = text,
                     _ => return,
@@ -553,6 +569,7 @@ impl GeneratePane {
                 let index = index.max(0) as usize;
                 let prefs = &mut studio.prefs.generate;
                 match field {
+                    29 => self.cast_photo = index,
                     0 => {
                         self.minutes = index.min(MINUTES.len() - 1);
                         prefs.minutes = Some(self.minutes);
@@ -688,6 +705,9 @@ impl GeneratePane {
                     _ => return,
                 }
                 studio.save_generate();
+            }
+            GenerateMsg::Toggled(field, on) if field >= 100 => {
+                self.pick_cast(studio, (field - 100) as usize, on);
             }
             GenerateMsg::Toggled(field, on) => match field {
                 0 => self.captions = on,
@@ -889,6 +909,9 @@ impl GeneratePane {
                     studio.save_generate();
                 }
                 9 => self.niche_open = !self.niche_open,
+                17 => self.save_cast(studio),
+                18 => self.cast_from_picture(studio),
+                kind if kind >= 1000 => self.remove_cast(studio, (kind - 1000) as usize),
                 7 => {
                     let found = self.check_before_publishing(studio);
                     match found.is_empty() {
@@ -1033,6 +1056,26 @@ impl GeneratePane {
                         self.make(studio, board);
                     }
                     Err(error) => self.failed(error),
+                }
+            }
+            GenerateMsg::CastMade(result) => {
+                self.cast_busy = false;
+                match *result {
+                    Ok(saved) => {
+                        let name = saved.character.name.clone();
+                        self.cast_name.clear();
+                        let picked = &mut studio.prefs.generate.cast_picked;
+                        if !picked.iter().any(|one| one.eq_ignore_ascii_case(&name)) {
+                            picked.push(name.clone());
+                        }
+                        studio.save_generate();
+                        self.read_cast(studio);
+                        studio.notify(&tf("generate.characterMade", &[&name]), false);
+                    }
+                    Err(error) => {
+                        log::warn!("characters: {error}");
+                        self.message = error;
+                    }
                 }
             }
             GenerateMsg::ShortsPlanned(result) => {
@@ -1674,7 +1717,140 @@ impl GeneratePane {
                 .filter(|research| !research.notes.trim().is_empty()),
             hook: prefs.hook.unwrap_or(true),
             deep: prefs.deep.unwrap_or(false),
+            cast: self
+                .picked_cast(studio)
+                .into_iter()
+                .map(|one| one.character)
+                .collect(),
         }
+    }
+
+    /// Where the character library is kept: the app's, not a project's,
+    /// so a tale's heroes come back in the next project.
+    fn cast_dir(studio: &Studio) -> PathBuf {
+        studio.host.dirs.data.join("characters")
+    }
+
+    /// Reads the character library again, with each sheet's picture.
+    fn read_cast(&mut self, studio: &Studio) {
+        self.cast = concat_generate::cast::list(&Self::cast_dir(studio))
+            .into_iter()
+            .map(|one| {
+                let sheet = image_at(&one.sheet).unwrap_or_default();
+                (one, sheet)
+            })
+            .collect();
+    }
+
+    /// The library's characters switched on for the tale, when the format
+    /// is a tale.
+    fn picked_cast(&self, studio: &Studio) -> Vec<concat_generate::cast::Saved> {
+        let prefs = &studio.prefs.generate;
+        if VideoFormat::ALL[prefs.format.min(VideoFormat::ALL.len() - 1)] != VideoFormat::Tale {
+            return Vec::new();
+        }
+        self.cast
+            .iter()
+            .map(|(one, _)| one)
+            .filter(|one| {
+                prefs
+                    .cast_picked
+                    .iter()
+                    .any(|name| name.eq_ignore_ascii_case(&one.character.name))
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// Switches the library's character at `row` on or off for the tale.
+    fn pick_cast(&mut self, studio: &mut Studio, row: usize, on: bool) {
+        let Some((one, _)) = self.cast.get(row) else {
+            return;
+        };
+        let name = one.character.name.clone();
+        let picked = &mut studio.prefs.generate.cast_picked;
+        picked.retain(|kept| !kept.eq_ignore_ascii_case(&name));
+        if on {
+            picked.push(name);
+        }
+        studio.save_generate();
+    }
+
+    /// Takes the library's character at `row` out of it.
+    fn remove_cast(&mut self, studio: &mut Studio, row: usize) {
+        let Some((one, _)) = self.cast.get(row) else {
+            return;
+        };
+        let name = one.character.name.clone();
+        if let Err(error) = concat_generate::cast::remove(&Self::cast_dir(studio), &name) {
+            self.message = error;
+            return;
+        }
+        studio
+            .prefs
+            .generate
+            .cast_picked
+            .retain(|kept| !kept.eq_ignore_ascii_case(&name));
+        studio.save_generate();
+        self.read_cast(studio);
+    }
+
+    /// Keeps the tale's characters - their sheets, looks and voices - in
+    /// the library.
+    fn save_cast(&mut self, studio: &mut Studio) {
+        let (Some(board), Some(job)) = (self.board.clone(), self.job(studio)) else {
+            return;
+        };
+        match concat_generate::cast::save_tale(&Self::cast_dir(studio), &job, &board.style.cast) {
+            Ok(kept) => {
+                self.read_cast(studio);
+                studio.notify(&tf("generate.charactersSaved", &[&kept]), false);
+            }
+            Err(error) => self.message = error,
+        }
+    }
+
+    /// Makes a character from the bin's picture chosen, on a worker: the
+    /// writer describes them, the picture maker draws their sheet.
+    fn cast_from_picture(&mut self, studio: &mut Studio) {
+        let photos = picture_items(studio);
+        let Some(photo) = photos.get(self.cast_photo).map(PathBuf::from) else {
+            return;
+        };
+        let name = self.cast_name.trim().to_owned();
+        if name.is_empty() || self.cast_busy {
+            return;
+        }
+        let prefs = studio.prefs.generate.clone();
+        let pictures = match shots_of(&prefs) {
+            Shots::Models { pictures, .. }
+                if !matches!(pictures, makers::Pictures::Replicate { .. }) =>
+            {
+                pictures
+            }
+            _ => {
+                self.message = t("generate.characterNeedsMaker");
+                return;
+            }
+        };
+        let (key, model) = prefs.writer();
+        if key.trim().is_empty() {
+            self.message = need_writer_key(&prefs);
+            return;
+        }
+        self.cast_busy = true;
+        self.message.clear();
+        let library = Self::cast_dir(studio);
+        spawn(
+            move || {
+                concat_generate::cast::from_picture(
+                    &library, &name, &photo, &pictures, &key, &model,
+                )
+            },
+            |studio, _, _, result| {
+                studio.handle(Msg::Generate(GenerateMsg::CastMade(Box::new(result))));
+            },
+        );
     }
 
     /// What the video will cost: the storyboard's own counts once it is
@@ -2237,6 +2413,11 @@ impl GeneratePane {
         let prefs = studio.prefs.generate.clone();
         let Some(job) = self.job(studio) else { return };
         self.remember(studio, &job);
+        // The library's characters in the tale come with their sheets and
+        // voices: not drawn, nor picked, again.
+        if let Err(error) = concat_generate::cast::seed(&job, &self.picked_cast(studio)) {
+            log::warn!("characters: {error}");
+        }
         let Some(project) = studio
             .session
             .as_ref()
@@ -3802,6 +3983,44 @@ impl GeneratePane {
             picture_maker: prefs.picture_maker.min(2) as i32,
             openai_quality: quality_row(prefs) as i32,
             short_look: prefs.short_look.unwrap_or(0).min(ShortLook::ALL.len() - 1) as i32,
+            cast: slint::ModelRc::new(slint::VecModel::from(
+                self.cast
+                    .iter()
+                    .map(|(one, sheet)| crate::ui::CastRow {
+                        name: one.character.name.as_str().into(),
+                        look: one.character.look.as_str().into(),
+                        picked: prefs
+                            .cast_picked
+                            .iter()
+                            .any(|name| name.eq_ignore_ascii_case(&one.character.name)),
+                        sheet: sheet.clone(),
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+            cast_photos: slint::ModelRc::new(slint::VecModel::from(
+                picture_items(studio)
+                    .into_iter()
+                    .map(|path| {
+                        SharedString::from(
+                            Path::new(&path)
+                                .file_name()
+                                .map_or(path.clone(), |name| name.to_string_lossy().into_owned()),
+                        )
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+            cast_photo: self.cast_photo as i32,
+            cast_name: self.cast_name.as_str().into(),
+            cast_busy: self.cast_busy,
+            can_save_cast: self.board.as_ref().is_some_and(|board| {
+                self.job(studio).is_some_and(|job| {
+                    board
+                        .style
+                        .cast
+                        .iter()
+                        .any(|one| job.portrait_of(&one.name).is_some())
+                })
+            }),
             clip_maker: prefs.clip_maker.min(2) as i32,
             picture_key: match prefs.picture_maker {
                 1 => prefs.openai_key.as_str(),
@@ -4516,6 +4735,17 @@ fn format_look(format: VideoFormat) -> Option<FormatLook> {
 
 /// The pictures a logo is picked from: the one already picked, wherever
 /// it is, then every picture in the bin.
+/// The bin's pictures, by path: what a character can be made from.
+fn picture_items(studio: &Studio) -> Vec<String> {
+    studio
+        .project()
+        .media
+        .iter()
+        .filter(|item| item.kind == MediaKind::Image)
+        .map(|item| item.path.clone())
+        .collect()
+}
+
 fn logo_items(studio: &Studio) -> Vec<String> {
     let kept = studio.prefs.generate.brand_logo.clone();
     let mut items: Vec<String> = Vec::new();

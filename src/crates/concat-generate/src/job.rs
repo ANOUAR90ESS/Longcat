@@ -381,22 +381,23 @@ impl Job {
     /// job, so a run carried on keeps them. None when the voices cannot
     /// be listed: the narrator reads everything.
     fn cast_voices(&self, board: &Storyboard, key: &str, narrator: &str) -> Vec<(String, String)> {
-        let file = self.dir.join("cast-voices.json");
-        if let Some(kept) = std::fs::read(&file)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Vec<(String, String)>>(&bytes).ok())
-            .filter(|kept| !kept.is_empty())
-        {
-            return kept;
-        }
+        let file = self.voices_file();
+        let kept = self.kept_voices();
+        // A character from the library comes with their voice: only those
+        // without one are given one.
         let cast: Vec<(String, String)> = board
             .style
             .cast
             .iter()
+            .filter(|one| {
+                !kept
+                    .iter()
+                    .any(|(name, _)| name.eq_ignore_ascii_case(one.name.trim()))
+            })
             .map(|one| (one.name.clone(), one.look.clone()))
             .collect();
         if cast.is_empty() {
-            return Vec::new();
+            return kept;
         }
         let voices = match providers::retry(|| providers::elevenlabs_voices(key)) {
             Ok(voices) => voices,
@@ -405,7 +406,7 @@ impl Job {
                 return Vec::new();
             }
         };
-        let picked = providers::pick_voices(&cast, &voices, narrator);
+        let mut picked = providers::pick_voices(&cast, &voices, narrator);
         for (name, voice) in &picked {
             let called = voices
                 .iter()
@@ -413,12 +414,42 @@ impl Job {
                 .map_or("", |one| one.name.as_str());
             log::info!("tale: {name} speaks in {called}");
         }
+        picked.splice(0..0, kept);
         if let Ok(bytes) = serde_json::to_vec_pretty(&picked)
             && let Err(error) = std::fs::write(&file, bytes)
         {
             log::warn!("tale: the voices could not be kept: {error}");
         }
         picked
+    }
+
+    /// Where the voices a tale's characters speak in are kept: name, then
+    /// ElevenLabs voice id.
+    fn voices_file(&self) -> PathBuf {
+        self.dir.join("cast-voices.json")
+    }
+
+    /// The voices a tale's characters speak in so far.
+    pub fn kept_voices(&self) -> Vec<(String, String)> {
+        std::fs::read(self.voices_file())
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Vec<(String, String)>>(&bytes).ok())
+            .unwrap_or_default()
+    }
+
+    /// Adds `voices` to those kept, each over a voice of the same name.
+    pub fn add_voices(&self, voices: &[(String, String)]) -> Result<(), String> {
+        if voices.is_empty() {
+            return Ok(());
+        }
+        let mut kept = self.kept_voices();
+        kept.retain(|(name, _)| !voices.iter().any(|(new, _)| new.eq_ignore_ascii_case(name)));
+        kept.extend(voices.iter().cloned());
+        std::fs::create_dir_all(&self.dir)
+            .map_err(|error| format!("{}: {error}", self.dir.display()))?;
+        let bytes = serde_json::to_vec_pretty(&kept).map_err(|error| error.to_string())?;
+        std::fs::write(self.voices_file(), bytes)
+            .map_err(|error| format!("{}: {error}", self.voices_file().display()))
     }
 
     /// Where a tale's character portraits are kept: drawn once, every shot
@@ -436,15 +467,81 @@ impl Job {
         )
     }
 
-    /// The picture a tale's `shot` is drawn from: the portrait of the first
-    /// character it names, when the board draws from portraits.
-    fn portrait_for(&self, board: &Storyboard, shot: &Shot) -> Option<PathBuf> {
+    /// Where a tale's recurring places are kept, each drawn once.
+    pub fn places_dir(&self) -> PathBuf {
+        self.characters_dir().join("places")
+    }
+
+    /// The picture of the place called `name`, once drawn.
+    pub fn place_of(&self, name: &str) -> Option<PathBuf> {
+        providers::existing(&self.places_dir(), &portrait_stem(name), &SHOT_EXTENSIONS)
+    }
+
+    /// The picture a tale's `shot` is drawn from, when the board draws from
+    /// portraits: the sheet of the one character it names, or the sheets
+    /// of all of them stacked into one picture - the second character of a
+    /// scene was drawn from words alone and was a stranger in it.
+    pub fn reference_for(&self, board: &Storyboard, shot: &Shot) -> Option<Reference> {
         if !board.portraits {
             return None;
         }
-        board
-            .first_cast(shot)
-            .and_then(|one| self.portrait_of(&one.name))
+        let drawn: Vec<(String, PathBuf)> = board
+            .cast_in(shot)
+            .into_iter()
+            .filter_map(|one| {
+                let sheet = self.portrait_of(&one.name)?;
+                Some((one.name.trim().to_owned(), sheet))
+            })
+            .collect();
+        // At most one place: a shot is in one place, and the first named
+        // is where it stands.
+        let place: Option<(String, PathBuf)> = board.places_in(shot).into_iter().find_map(|one| {
+            let picture = self.place_of(&one.name)?;
+            Some((one.name.trim().to_owned(), picture))
+        });
+        let names: Vec<String> = drawn.iter().map(|(name, _)| name.clone()).collect();
+        let places: Vec<String> = place.iter().map(|(name, _)| name.clone()).collect();
+        let mut sheets: Vec<PathBuf> = drawn.into_iter().map(|(_, sheet)| sheet).collect();
+        sheets.extend(place.map(|(_, picture)| picture));
+        match sheets.len() {
+            0 => None,
+            1 => Some(Reference {
+                path: sheets.remove(0),
+                names,
+                places,
+            }),
+            _ => {
+                let stems: Vec<String> = names
+                    .iter()
+                    .map(|name| portrait_stem(name))
+                    .chain(
+                        places
+                            .iter()
+                            .map(|name| format!("place-{}", portrait_stem(name))),
+                    )
+                    .collect();
+                let out = self
+                    .characters_dir()
+                    .join(format!("cast-{}.png", stems.join("-")));
+                match stacked(&sheets, &out) {
+                    Ok(()) => Some(Reference {
+                        path: out,
+                        names,
+                        places,
+                    }),
+                    Err(error) => {
+                        // The first one alone, as before, rather than none.
+                        log::warn!("tale: the cast's sheets could not be put together: {error}");
+                        let first_is_place = names.is_empty();
+                        Some(Reference {
+                            path: sheets[0].clone(),
+                            names: names.into_iter().take(1).collect(),
+                            places: if first_is_place { places } else { Vec::new() },
+                        })
+                    }
+                }
+            }
+        }
     }
 
     /// Draws the portrait of each of a tale's characters not drawn yet,
@@ -473,8 +570,9 @@ impl Job {
             std::fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
             spend.take(prices.still)?;
             let prompt = board.portrait_prompt(one);
+            // Wide, whatever the film's frame: four views side by side.
             match providers::retry(|| {
-                pictures.make(&prompt, &board.aspect, &dir, &portrait_stem(&one.name))
+                pictures.make(&prompt, "16:9", &dir, &portrait_stem(&one.name))
             }) {
                 Ok(_) => log::info!("tale: {}'s portrait drawn", one.name.trim()),
                 Err(error) => {
@@ -484,6 +582,35 @@ impl Job {
                     }
                     log::warn!(
                         "tale: {}'s portrait: {error}; drawn from words",
+                        one.name.trim()
+                    );
+                }
+            }
+        }
+        let dir = self.places_dir();
+        for one in board
+            .style
+            .places
+            .iter()
+            .filter(|one| !one.name.trim().is_empty())
+        {
+            if self.place_of(&one.name).is_some() {
+                continue;
+            }
+            std::fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+            spend.take(prices.still)?;
+            let prompt = board.place_prompt(one);
+            match providers::retry(|| {
+                pictures.make(&prompt, "16:9", &dir, &portrait_stem(&one.name))
+            }) {
+                Ok(_) => log::info!("tale: the place {} drawn", one.name.trim()),
+                Err(error) => {
+                    spend.refund(prices.still);
+                    if error.starts_with(crate::cost::LIMIT_REACHED) {
+                        return Err(error);
+                    }
+                    log::warn!(
+                        "tale: the place {}: {error}; drawn from words",
                         one.name.trim()
                     );
                 }
@@ -1604,7 +1731,7 @@ impl Job {
                             .as_deref()
                             .and_then(|stem| self.keyframe(stem));
                         order.look = queued.look.clone();
-                        order.portrait = self.portrait_for(batch.board, queued.shot);
+                        order.portrait = self.reference_for(batch.board, queued.shot);
                         let mut inputs = ready.clone();
                         let outcome = self.replicate_shot(
                             batch.shots,
@@ -1712,9 +1839,9 @@ struct Order<'a> {
     /// What a clip's picture is looked at against before the clip is
     /// made; empty not to look.
     look: String,
-    /// On a tale's board, the portrait of the character the shot names:
-    /// its picture is drawn from it.
-    portrait: Option<PathBuf>,
+    /// On a tale's board, the sheets of the characters the shot names:
+    /// its picture is drawn from them.
+    portrait: Option<Reference>,
 }
 
 impl<'a> Order<'a> {
@@ -1972,7 +2099,7 @@ impl Job {
                 if let Shots::Models { pictures, .. } = shots {
                     self.draw_portraits(board, pictures, prices, spend)?;
                 }
-                order.portrait = self.portrait_for(board, shot);
+                order.portrait = self.reference_for(board, shot);
                 let refused = match self.replicate_shot(shots, &order, inputs, prices, spend)? {
                     Outcome::Made => None,
                     Outcome::StillForClip(error) | Outcome::Failed(error) => Some(error),
@@ -2129,19 +2256,85 @@ fn edited(
     }
 }
 
-/// A new picture of the character in `portrait`, as `prompt` says, saved
-/// as `dir`/`stem`; made from the words alone where the picture maker does
-/// not draw from a picture, or that fails, so a tale is never stopped by
-/// it.
+/// The sheets a picture is drawn from, and the characters they show, top
+/// to bottom.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reference {
+    /// One character's sheet, or several stacked into one picture.
+    pub path: PathBuf,
+    /// Who it shows, in its order.
+    pub names: Vec<String>,
+    /// The place under them, when the shot names one of the tale's.
+    pub places: Vec<String>,
+}
+
+/// How wide each sheet is in a stack of them: enough for a face to read,
+/// small enough that four stay a picture a model takes and looks at.
+const STACK_WIDTH: u32 = 768;
+
+/// `sheets` one above the other, each `STACK_WIDTH` wide, written as a PNG
+/// at `out`; kept, and not made again, while it is newer than all of them.
+fn stacked(sheets: &[PathBuf], out: &Path) -> Result<(), String> {
+    let modified = |path: &Path| {
+        std::fs::metadata(path)
+            .and_then(|meta| meta.modified())
+            .ok()
+    };
+    if let Some(made) = modified(out)
+        && sheets
+            .iter()
+            .all(|sheet| modified(sheet).is_some_and(|when| when <= made))
+    {
+        return Ok(());
+    }
+    let rows: Vec<image::RgbImage> = sheets
+        .iter()
+        .map(|sheet| {
+            let picture =
+                image::open(sheet).map_err(|error| format!("{}: {error}", sheet.display()))?;
+            let height = (u64::from(picture.height()) * u64::from(STACK_WIDTH)
+                / u64::from(picture.width().max(1)))
+            .max(1) as u32;
+            Ok(picture
+                .resize_exact(STACK_WIDTH, height, image::imageops::FilterType::Triangle)
+                .to_rgb8())
+        })
+        .collect::<Result<_, String>>()?;
+    let height = rows.iter().map(|row| row.height()).sum();
+    let mut stack = image::RgbImage::new(STACK_WIDTH, height);
+    let mut y = 0;
+    for row in &rows {
+        image::imageops::replace(&mut stack, row, 0, i64::from(y));
+        y += row.height();
+    }
+    stack
+        .save_with_format(out, image::ImageFormat::Png)
+        .map_err(|error| format!("{}: {error}", out.display()))
+}
+
+/// A new picture of the characters in `reference`, as `prompt` says,
+/// saved as `dir`/`stem`; made from the words alone where the picture
+/// maker does not draw from a picture, or that fails, so a tale is never
+/// stopped by it.
 fn drawn_from(
     pictures: &crate::makers::Pictures,
-    portrait: &Path,
+    reference: &Reference,
     prompt: &str,
     aspect: &str,
     dir: &Path,
     stem: &str,
 ) -> Result<PathBuf, String> {
-    match providers::retry(|| pictures.from_character(portrait, prompt, aspect, dir, stem)) {
+    match providers::retry(|| {
+        pictures.from_character(
+            &reference.path,
+            &reference.names,
+            &reference.places,
+            prompt,
+            aspect,
+            dir,
+            stem,
+        )
+    }) {
         Ok(made) => Ok(made),
         Err(error) => {
             log::warn!("{stem}: not drawn from its character's portrait ({error}); made anew");
@@ -2152,7 +2345,7 @@ fn drawn_from(
 
 /// The file name, without extension, a character's portrait is kept as:
 /// their name in lower case, letters and digits only.
-fn portrait_stem(name: &str) -> String {
+pub fn portrait_stem(name: &str) -> String {
     let stem: String = name
         .trim()
         .to_lowercase()
@@ -2223,6 +2416,7 @@ impl Job {
             order.stem,
             &frame,
             &order.look,
+            order.portrait.as_ref(),
             &check.key,
             &check.model,
             check.threshold,
@@ -2251,6 +2445,7 @@ impl Job {
                         order.stem,
                         &frame,
                         &order.look,
+                        order.portrait.as_ref(),
                         &check.key,
                         &check.model,
                         check.threshold,
@@ -2371,6 +2566,45 @@ impl Job {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Several sheets stacked one above the other, each as wide as the
+    /// stack, and the stack kept while no sheet is newer than it.
+    #[test]
+    fn sheets_are_stacked_one_above_the_other() {
+        let dir = std::env::temp_dir().join(format!("stack-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let wide = dir.join("pip.png");
+        let tall = dir.join("mo.png");
+        image::RgbImage::from_pixel(1600, 900, image::Rgb([200, 0, 0]))
+            .save(&wide)
+            .unwrap();
+        image::RgbImage::from_pixel(800, 800, image::Rgb([0, 0, 200]))
+            .save(&tall)
+            .unwrap();
+        let out = dir.join("cast-pip-mo.png");
+        stacked(&[wide.clone(), tall.clone()], &out).unwrap();
+        let stack = image::open(&out).unwrap().to_rgb8();
+        assert_eq!(stack.width(), STACK_WIDTH);
+        assert_eq!(
+            stack.height(),
+            432 + STACK_WIDTH,
+            "16:9 then square, at the stack's width"
+        );
+        assert_eq!(
+            stack.get_pixel(10, 10).0,
+            [200, 0, 0],
+            "the first sheet on top"
+        );
+        assert_eq!(stack.get_pixel(10, 432 + 10).0, [0, 0, 200]);
+        let made = std::fs::metadata(&out).unwrap().modified().unwrap();
+        stacked(&[wide, tall], &out).unwrap();
+        assert_eq!(
+            std::fs::metadata(&out).unwrap().modified().unwrap(),
+            made,
+            "kept"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// A character's portrait is kept under a plain file name, whatever
     /// the name is written with; a portrait drawn is found again by name.
