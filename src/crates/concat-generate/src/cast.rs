@@ -319,7 +319,10 @@ mod tests {
             [("Pip".to_owned(), "voice-1".to_owned())]
         );
         let other = root.join("other");
-        assert_eq!(save_tale(&other, &job, &[pip.clone()]).unwrap(), 1);
+        assert_eq!(
+            save_tale(&other, &job, std::slice::from_ref(&pip)).unwrap(),
+            1
+        );
         assert_eq!(list(&other)[0].voice, "voice-1");
         let _ = std::fs::remove_dir_all(&root);
     }
