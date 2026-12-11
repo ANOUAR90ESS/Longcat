@@ -523,12 +523,29 @@ impl Storyboard {
             .find(|one| names(&shot.prompt, &one.name))
     }
 
-    /// What a character's portrait is drawn from: how they look, whole and
-    /// clear on a plain ground, in the film's style.
+    /// Every recurring character `shot` names, in the cast's order: the
+    /// ones whose sheets its picture is drawn from.
+    pub fn cast_in(&self, shot: &Shot) -> Vec<&Character> {
+        self.style
+            .cast
+            .iter()
+            .filter(|one| !one.name.trim().is_empty())
+            .filter(|one| names(&shot.prompt, &one.name))
+            .collect()
+    }
+
+    /// What a character's sheet is drawn from: how they look, from several
+    /// sides, whole and clear on a plain ground, in the film's style. One
+    /// face seen from the front kept a character's face but not their
+    /// back, side or clothes as they turned; a sheet holds all of them
+    /// (the owner's MagicLight, 7 Dec).
     pub fn portrait_prompt(&self, one: &Character) -> String {
         let mut prompt = format!(
-            "{}: {}. A full-length character portrait: standing, facing the camera, the \
-             whole figure in frame, a plain light grey background, soft even light, no text",
+            "{}: {}. A character reference sheet of this one character: the same person \
+             shown four times side by side - full length from the front, full length from \
+             the side, full length from the back, and a close-up of the face - with exactly \
+             the same face, hair, build, clothes and colours in every view, standing in a \
+             neutral pose, a plain light grey background, soft even light, no text, no labels",
             one.name.trim(),
             one.look.trim().trim_end_matches('.')
         );
@@ -713,6 +730,14 @@ mod tests {
         let portrait = board.portrait_prompt(&board.style.cast[0]);
         assert!(portrait.starts_with("Pip: a small round robot, blue paint, one antenna. "));
         assert!(portrait.contains("plain light grey background"));
+        assert!(portrait.contains("reference sheet"));
+        shot.prompt = "Mo watches Pip from a rainy windowsill".into();
+        let named: Vec<&str> = board
+            .cast_in(&shot)
+            .iter()
+            .map(|one| one.name.as_str())
+            .collect();
+        assert_eq!(named, ["Pip", "Mo"], "every one named, in the cast's order");
         assert!(portrait.ends_with("3D cartoon"));
         assert!(
             serde_json::to_string(&board)

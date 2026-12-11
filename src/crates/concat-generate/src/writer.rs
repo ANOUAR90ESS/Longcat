@@ -2791,14 +2791,15 @@ pub(crate) fn call_as(
 
 /// [`call_as`], with whatever content blocks go before the words: pictures,
 /// or a document to read.
-/// Asks a model that can see about `picture` - a content block - and
-/// gets back `tool`'s input: a picture checked against its narration.
+/// Asks a model that can see about `pictures` - content blocks, the one
+/// judged first - and gets back `tool`'s input: a picture checked against
+/// its narration, and against its characters' sheets when they follow it.
 pub(crate) fn look_at(
     key: &str,
     model: &str,
     tool: &Value,
     prompt: &str,
-    picture: Value,
+    pictures: Vec<Value>,
 ) -> Result<Value, String> {
     if key.trim().is_empty() {
         return Err(needs_key(model, "look at the pictures"));
@@ -2812,7 +2813,7 @@ pub(crate) fn look_at(
             &[],
             tool,
             prompt,
-            vec![picture.clone()],
+            pictures.clone(),
         )
     })
 }

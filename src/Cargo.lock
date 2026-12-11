@@ -1247,6 +1247,7 @@ dependencies = [
  "concat-project",
  "concat-text",
  "hmac",
+ "image",
  "kurbo",
  "log",
  "png 0.17.16",

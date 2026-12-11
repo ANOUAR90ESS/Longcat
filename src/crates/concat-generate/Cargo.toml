@@ -35,6 +35,9 @@ hmac = "0.12"
 sha2 = "0.10"
 # Draft shots are colour cards, written as PNGs: no service, no cost.
 png = "0.17"
+# A shot naming several of a tale's characters is drawn from their sheets
+# stacked into one picture. The version and features the app already uses.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 # What an unattended run had to work around - a retry, a stand-in shot -
 # goes to the window's log.
 log = { version = "0.4", features = ["std"] }
