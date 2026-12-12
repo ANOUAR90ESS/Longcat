@@ -1815,9 +1815,24 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.on_generate_use_planned(on_window!(|state, index: i32| {
         state.handle(Msg::Generate(GenerateMsg::UsePlanned(index)));
     }));
-    app.on_generate_act(on_window!(|state, kind: i32| {
+    // A picture for a character, from the device: the picker is asked
+    // with the studio unborrowed, as for importing media.
+    let act = on_window!(|state, kind: i32| {
         state.handle(Msg::Generate(GenerateMsg::Act(kind)));
-    }));
+    });
+    app.on_generate_act(move |kind| {
+        if kind == 19 {
+            host::pick_files_then(
+                i18n::t("generate.characterChoose"),
+                Some((i18n::t("common.media"), &["png", "jpg", "jpeg", "webp"])),
+                |studio, _, _, paths| {
+                    studio.handle(Msg::Generate(GenerateMsg::CastPictures(paths)))
+                },
+            );
+        } else {
+            act(kind);
+        }
+    });
     app.on_generate_publish(on_window!(|state| {
         state.handle(Msg::Generate(GenerateMsg::Publish));
     }));

@@ -865,7 +865,11 @@ stages.
   copied in, not drawn again (`cast::seed`, `cast::with_saved`). A
   character can also be made from an imported picture: the writer
   describes the look and OpenAI or Gemini draws the sheet from the
-  picture (`cast::from_picture`).
+  picture (`cast::from_picture`). The picture is chosen from the device
+  with its own button (not only from the project's media), and a line
+  under the make button says what is still missing: OpenAI or Gemini
+  under Pictures made by, the writer's key, a picture or a name (owner's
+  test of alpha.63, 12 Dec).
 - D. **Long tales** - done. A tale's outline names up to four places it
   comes back to; each is drawn once (`characters/places/`) and a shot
   set there is drawn from it under the characters' sheets. A tale's
