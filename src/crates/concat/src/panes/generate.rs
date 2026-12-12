@@ -212,6 +212,8 @@ pub enum GenerateMsg {
     Published(Box<Result<Published, String>>),
     /// A character made from a picture, kept in the library; or why not.
     CastMade(Box<Result<concat_generate::cast::Saved, String>>),
+    /// Pictures chosen from the device for a character to be made from.
+    CastPictures(Vec<PathBuf>),
 }
 
 /// The Long video sheet's state.
@@ -240,6 +242,9 @@ pub struct GeneratePane {
     cast_name: String,
     /// A character is being made from a picture.
     cast_busy: bool,
+    /// Pictures chosen from the device for a character, newest first:
+    /// offered before the project's own, without being put in the project.
+    cast_files: Vec<String>,
     /// The run reads its scenes aloud.
     voiced: bool,
     /// The shots that failed have been made again once this run: a second
@@ -359,6 +364,7 @@ impl Default for GeneratePane {
             cast_photo: 0,
             cast_name: String::new(),
             cast_busy: false,
+            cast_files: Vec::new(),
             open: false,
             topic: String::new(),
             notes: String::new(),
@@ -1056,6 +1062,23 @@ impl GeneratePane {
                         self.make(studio, board);
                     }
                     Err(error) => self.failed(error),
+                }
+            }
+            GenerateMsg::CastPictures(paths) => {
+                let images: Vec<String> = paths
+                    .iter()
+                    .filter(|path| is_picture(path))
+                    .map(|path| path.to_string_lossy().into_owned())
+                    .collect();
+                if images.is_empty() {
+                    self.message = t("generate.characterNotAPicture");
+                } else {
+                    for image in images.into_iter().rev() {
+                        self.cast_files.retain(|kept| *kept != image);
+                        self.cast_files.insert(0, image);
+                    }
+                    self.cast_photo = 0;
+                    self.message.clear();
                 }
             }
             GenerateMsg::CastMade(result) => {
@@ -1812,8 +1835,45 @@ impl GeneratePane {
 
     /// Makes a character from the bin's picture chosen, on a worker: the
     /// writer describes them, the picture maker draws their sheet.
+    /// The pictures a character can be made from: those chosen for it,
+    /// then the project's own.
+    fn cast_pictures(&self, studio: &Studio) -> Vec<String> {
+        let mut items = self.cast_files.clone();
+        for item in picture_items(studio) {
+            if !items.contains(&item) {
+                items.push(item);
+            }
+        }
+        items
+    }
+
+    /// What is still missing before a character can be made from a
+    /// picture, said under the button; empty when nothing is.
+    fn cast_hint(&self, studio: &Studio) -> String {
+        if self.cast_busy {
+            return String::new();
+        }
+        let prefs = &studio.prefs.generate;
+        if !matches!(
+            shots_of(prefs),
+            Shots::Models { pictures, .. } if !matches!(pictures, makers::Pictures::Replicate { .. })
+        ) {
+            return t("generate.characterNeedsMaker");
+        }
+        if prefs.writer().0.trim().is_empty() {
+            return need_writer_key(prefs);
+        }
+        if self.cast_pictures(studio).is_empty() {
+            return t("generate.characterNeedsPicture");
+        }
+        if self.cast_name.trim().is_empty() {
+            return t("generate.characterNeedsName");
+        }
+        String::new()
+    }
+
     fn cast_from_picture(&mut self, studio: &mut Studio) {
-        let photos = picture_items(studio);
+        let photos = self.cast_pictures(studio);
         let Some(photo) = photos.get(self.cast_photo).map(PathBuf::from) else {
             return;
         };
@@ -3998,7 +4058,7 @@ impl GeneratePane {
                     .collect::<Vec<_>>(),
             )),
             cast_photos: slint::ModelRc::new(slint::VecModel::from(
-                picture_items(studio)
+                self.cast_pictures(studio)
                     .into_iter()
                     .map(|path| {
                         SharedString::from(
@@ -4012,6 +4072,7 @@ impl GeneratePane {
             cast_photo: self.cast_photo as i32,
             cast_name: self.cast_name.as_str().into(),
             cast_busy: self.cast_busy,
+            cast_hint: self.cast_hint(studio).into(),
             can_save_cast: self.board.as_ref().is_some_and(|board| {
                 self.job(studio).is_some_and(|job| {
                     board
@@ -4733,8 +4794,17 @@ fn format_look(format: VideoFormat) -> Option<FormatLook> {
     }
 }
 
-/// The pictures a logo is picked from: the one already picked, wherever
-/// it is, then every picture in the bin.
+/// Whether `path` is a picture a character can be drawn from.
+fn is_picture(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| {
+            ["png", "jpg", "jpeg", "webp"]
+                .iter()
+                .any(|known| ext.eq_ignore_ascii_case(known))
+        })
+}
+
 /// The bin's pictures, by path: what a character can be made from.
 fn picture_items(studio: &Studio) -> Vec<String> {
     studio
@@ -4746,6 +4816,8 @@ fn picture_items(studio: &Studio) -> Vec<String> {
         .collect()
 }
 
+/// The pictures a logo is picked from: the one already picked, wherever
+/// it is, then every picture in the bin.
 fn logo_items(studio: &Studio) -> Vec<String> {
     let kept = studio.prefs.generate.brand_logo.clone();
     let mut items: Vec<String> = Vec::new();

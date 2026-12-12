@@ -195,6 +195,7 @@ export struct GenerateSheetData {
     cast-name: string,
     /// A character is being made from a picture.
     cast-busy: bool,
+    cast-hint: string,
     /// The tale made has sheets to keep in the library.
     can-save-cast: bool,
     /// The chosen clip maker's key, Kling's secret, the model and its
@@ -1183,6 +1184,17 @@ export component GenerateDialog inherits Modal {
                             }
                         }
 
+                        HorizontalLayout {
+                            alignment: start;
+
+                            Button {
+                                label: I18n.t("generate.characterChoose");
+                                glyph: Glyph.image;
+                                enabled: !root.data.cast-busy;
+                                clicked => { root.act(19); }
+                            }
+                        }
+
                         DialogRow {
                             label: I18n.t("generate.characterName");
                             Field {
@@ -1198,10 +1210,17 @@ export component GenerateDialog inherits Modal {
                                 label: root.data.cast-busy ? I18n.t("generate.characterMaking")
                                     : I18n.t("generate.characterMake");
                                 glyph: Glyph.sparkle;
-                                enabled: !root.data.cast-busy && root.data.cast-name != ""
-                                    && root.data.cast-photo >= 0 && root.data.cast-photos.length > 0;
+                                enabled: !root.data.cast-busy && root.data.cast-hint == "";
                                 clicked => { root.act(18); }
                             }
+                        }
+
+                        // Why the button above cannot be pressed yet.
+                        if root.data.cast-hint != "": Text {
+                            text: root.data.cast-hint;
+                            color: Theme.fg-dim;
+                            font-size: Theme.fs-sm;
+                            wrap: word-wrap;
                         }
                     }
 
